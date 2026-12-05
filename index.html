@@ -600,8 +600,17 @@ const REQUIRE_GOOGLE = true;
    e.g. 2026-10-03.002). An instructor loading a newer build writes it to control.appVersion; any
    client whose embedded APP_VERSION is older then shows a "new version — Refresh" banner so a
    returning student on a GitHub-Pages-cached copy can pull the latest. Never auto-reloads. */
-const APP_VERSION = "2026-12-05.007";
-const isInstructorEmail = e => !!e && INSTRUCTOR_EMAILS.some(x=>x.toLowerCase()===String(e).toLowerCase());
+const APP_VERSION = "2026-12-06.002";
+/* Extra instructors added from the app (Course config → Instructors): admins/<encodeKey(email)> = {email, name, by, ts}.
+   The two above stay built in (and in the database rules), so nobody can be locked out. */
+let dbAdmins={};
+/* Student write switches the database rules enforce (see tools/rules/build-rules.js): control.studentWrites per course,
+   and gate/all for every course at once. "readonly" = students can read but not write anything. */
+let gateAll=null;
+const isInstructorEmail = e => !!e && (INSTRUCTOR_EMAILS.some(x=>x.toLowerCase()===String(e).toLowerCase())
+  || !!dbAdmins[encodeKey(String(e).toLowerCase())]);
+const isBuiltInInstructor = e => !!e && INSTRUCTOR_EMAILS.some(x=>x.toLowerCase()===String(e).toLowerCase());
+const studentReadOnly = ()=> !!((control && control.studentWrites==="readonly") || gateAll==="readonly");
 /* A friendly display name from an email local-part (ankit.khandelwal → "Ankit Khandelwal"). */
 const emailName = e => String(e||"").split("@")[0].replace(/[._-]+/g," ").trim().replace(/\b\w/g,c=>c.toUpperCase()) || String(e||"");
 /* ═══════════════════════════════════════════════════════════════════════ */
@@ -1005,6 +1014,8 @@ const SUBS_PATH = ()=> ROOM+"/subs";
 const ROSTER_PATH = ()=> ROOM+"/roster";
 const SUB_DOC = (key,sid)=> SUBS_PATH()+"/"+key+"__"+encodeKey(sid);
 const COURSES_PATH = "courses";                              // global: courses/<id> = {name, createdAt}
+const GATE_PATH = "gate";                                    // global: gate/all = "readonly" freezes students in every course
+const ADMINS_PATH = "admins";                                // global: admins/<email> = {email, name, by, ts} (extra instructors)
 const ENROLL_DOC = email => "enroll/"+encodeKey(String(email).toLowerCase());   // enroll/<email> = {<courseId>:true}
 const haveRoster = ()=> rosterList.length>0;
 function setRoster(val){
@@ -1456,10 +1467,16 @@ function attachData(){
   fb.ref(SCHEDULE_PATH()).on("value", onSchedule, err=>{ console.warn("schedule",err); });
   fb.ref(COURSES_PATH).on("value", onCourses, err=>{ console.warn("courses",err); });
   if(authUser&&authUser.email) fb.ref(ENROLL_DOC(authUser.email)).on("value", onEnroll, err=>{ console.warn("enroll",err); });
+  fb.ref(GATE_PATH).on("value", onGate, err=>{ console.warn("gate",err); });
+  fb.ref(ADMINS_PATH).on("value", onAdmins, err=>{ dbAdmins={}; });   // a guest evaluator can't read it — fine, they aren't one
 }
+/* gate/all (every course) and admins/ (extra instructors). Both change rarely, so a plain render() is fine. */
+function onGate(snap){ const v=snap.val()||{}; const nv=v.all==="readonly"?"readonly":null; if(nv===gateAll) return; gateAll=nv; render(); }
+function onAdmins(snap){ const v=snap.val()||{}; const j=JSON.stringify(v); if(j===JSON.stringify(dbAdmins)) return; dbAdmins=v; render(); }
 function detachData(){
   if(!listenersOn) return; listenersOn=false;
-  try{ fb.ref(CTRL_PATH()).off(); fb.ref(SUBS_PATH()).off(); fb.ref(ROSTER_PATH()).off(); fb.ref(SCHEDULE_PATH()).off(); fb.ref(COURSES_PATH).off(); }catch(e){}
+  try{ fb.ref(CTRL_PATH()).off(); fb.ref(SUBS_PATH()).off(); fb.ref(ROSTER_PATH()).off(); fb.ref(SCHEDULE_PATH()).off(); fb.ref(COURSES_PATH).off(); fb.ref(GATE_PATH).off(); fb.ref(ADMINS_PATH).off(); }catch(e){}
+  gateAll=null; dbAdmins={};
   if(_subsRenderT){ clearTimeout(_subsRenderT); _subsRenderT=null; }
   control=null; controlLoaded=false; allSubs={}; roster={}; rosterList=[]; schedule=[]; scheduleLoaded=false; courses={}; enroll={}; recompute();
 }
@@ -1801,6 +1818,7 @@ function viewKey(){
     control?control.session:"", control?control.section:"", control&&control.hold?"hold":"", myCourses().length,
     curStudentTab(), practiceGame||"", lessonMode||"", hubOn()?"hub":"", diagAsId||"",
     projOn()?"pj":"", (control&&control.proj&&control.proj.locked)?"pjl":"", isEvaluator()?"ev":"", projMode?"pm":"",
+    studentReadOnly()?"ro":"", Object.keys(dbAdmins).length,
     control&&control.activeGame==="robot"?rbPhase():"", control&&control.activeGame==="placement"?psStep()+(psTimeUp()?"/up":""):""].join("|");
 }
 let lastViewKey=null, presentMode=false, lessonMode=null, studentTab=null, practiceGame=null, studentResK=null;
@@ -1816,8 +1834,17 @@ function curStudentTab(){
   const tabs=stuTabs(); if(tabs.length===1) return "class";
   if(studentTab && tabs.includes(studentTab)) return studentTab;
   if(_pjParam && projOn()) return "project";
-  const liveActive = !!(control && control.activeGame && (control.phase==="open"||control.phase==="revealed") && !control.hold);
-  return liveActive ? "class" : projOn() ? "project" : "hub";
+  const liveActive = !!(control && control.activeGame && (control.phase==="open"||control.phase==="revealed") && !control.hold && !studentReadOnly());
+  return liveActive ? "class" : (projOn() && !studentReadOnly()) ? "project" : hubOn() ? "hub" : projOn() ? "project" : "class";
+}
+/* Shown on the Class tab while the course is read-only for students (Course config → Student access, or the
+   all-courses switch). A revealed round's results still show — reading is never blocked. */
+function readOnlyCard(){
+  const c=el("div","card stage center"); c.style.padding="clamp(30px,6vw,64px)";
+  c.append(el("div","eyebrow gold","🔒 Read-only"),
+    Object.assign(el("h2"),{textContent:"This course is read-only now",style:"font-size:1.5rem;margin:8px 0"}),
+    el("p","lead", hubOn() ? "You can still open My page to see your results, what you submitted and your attendance. Nothing can be submitted or changed." : "Nothing can be submitted or changed right now."));
+  return c;
 }
 /* In-progress form state for the multi-field pair games (quatro/redblack), kept OUTSIDE
    the render cycle so a live re-render (a classmate submitting) can't wipe a half-filled
@@ -1961,6 +1988,8 @@ function coursePicker(){
 function syncPhasePill(){
   const p=$("#phasePill"), t=$("#phaseTxt");
   p.className="pill";
+  if(control && studentReadOnly()){   // the read-only switch outranks the round state, for students AND as an instructor reminder
+    p.classList.add("wait"); t.textContent = isTeacher() ? "🔒 Students read-only"+(gateAll==="readonly"?" (all courses)":"") : "🔒 Read-only"; return; }
   if(!control||!control.activeGame){ t.textContent="Waiting to start"; p.classList.add("wait"); return; }
   if(control.phase==="open"){ p.classList.add("live"); t.textContent="Submissions open · "+GAMES[control.activeGame].short+" R"+control.round; }
   else if(control.phase==="revealed"){ p.classList.add("reveal"); t.textContent="Results revealed · "+GAMES[control.activeGame].short+" R"+control.round; }
@@ -2037,7 +2066,9 @@ function joinPanel(){
    the hub is enabled for the course. Hold still overrides everything. */
 function studentRoot(){
   // Without the hub, "hold" freezes the whole student screen (the neutral wait card).
+  const roNow = studentReadOnly() && !(control && control.activeGame && control.phase==="revealed" && !control.hold);
   if(stuTabs().length===1){
+    if(roNow) return readOnlyCard();
     if(control && control.hold) return studentView();
     return (control && control.activeGame) ? studentView() : studentWaiting();
   }
@@ -2050,7 +2081,7 @@ function studentRoot(){
   const wrap=el("div","stack");
   wrap.append(studentNav(tab, liveActive));
   // Class tab: the live game, the hold-wait card, or the between-activities waiting screen.
-  const classPane = (control && (control.hold || control.activeGame)) ? studentView() : studentWaiting();
+  const classPane = roNow ? readOnlyCard() : (control && (control.hold || control.activeGame)) ? studentView() : studentWaiting();
   wrap.append(tab==="hub" ? studentHub() : tab==="project" ? studentProject() : classPane);
   return wrap;
 }
@@ -2065,7 +2096,8 @@ function studentNav(tab, liveActive){
 function studentHub(){
   const h=hubCfg(), c=el("div","stack");
   c.append(identityBar());
-  if(control && control.activeGame && (control.phase==="open"||control.phase==="revealed") && !control.hold){
+  if(studentReadOnly()) c.append(Object.assign(el("div","note-box"),{textContent:"🔒 This course is read-only now: you can see everything here, but nothing can be submitted or changed."}));
+  if(control && control.activeGame && (control.phase==="open"||control.phase==="revealed") && !control.hold && !studentReadOnly()){
     const jb=el("div","note-box teal"); jb.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:10px";
     jb.append(Object.assign(el("div"),{innerHTML:"<b>A class activity is live.</b> "+esc(GAMES[control.activeGame].name)}));
     const jbtn=el("button","btn gold","Join ▶"); jbtn.onclick=()=>{ studentTab="class"; render(); }; jb.append(jbtn);
@@ -7441,7 +7473,8 @@ const PJ_RUBRIC={idea:1, model:2, data:2, depth:3, reco:1, slides:2, disc:1, pre
 const PJ_LINKS=[{k:"slides", l:"Slides", req:true}, {k:"supp", l:"Supplementary files"}];
 function pjCfg(){ const p=(control&&control.proj)||{}, n=(x,d)=>{ x=Number(x); return (x===x && x!==null && x!=="") ? x : d; };
   const rub={}; PJ_AREAS.forEach(a=>{ rub[a.k]=Math.max(0, n(p.rubric&&p.rubric[a.k], PJ_RUBRIC[a.k])); });
-  return {on:!!p.on, locked:!!p.locked, min:Math.max(1,n(p.min,5)), max:Math.max(1,n(p.max,6)), due:String(p.due||""), rubric:rub, ev:p.ev||{}, form:String(p.form||""), files:String(p.files||""), via:(p.via==="store"||p.via==="form"||p.via==="links")?p.via:(p.form?"form":"links"), now:p.now||null, presented:p.presented||{}, done:p.done||{}, closeAt:+p.closeAt||0, grace:Math.max(0,n(p.grace,30)), draft:p.draft||{}, draftGuests:p.draftGuests!==false}; }
+  // A read-only course (Student access) locks groups and submissions for students exactly like Projects → Lock.
+  return {on:!!p.on, locked:!!p.locked || (studentReadOnly() && !isTeacher()), min:Math.max(1,n(p.min,5)), max:Math.max(1,n(p.max,6)), due:String(p.due||""), rubric:rub, ev:p.ev||{}, form:String(p.form||""), files:String(p.files||""), via:(p.via==="store"||p.via==="form"||p.via==="links")?p.via:(p.form?"form":"links"), now:p.now||null, presented:p.presented||{}, done:p.done||{}, closeAt:+p.closeAt||0, grace:Math.max(0,n(p.grace,30)), draft:p.draft||{}, draftGuests:p.draftGuests!==false}; }
 /* ── uploads to Firebase Storage (via:"store") — proj/<room>/<gid>/v<n>-<stamp>/<i>-<name>; the storage rules allow create
    only (no overwrite/delete), so every version is frozen. RTDB keeps the file list (paths) on the group: sub + sv/<n>. ── */
 const PJ_MAXMB=100;
@@ -8178,7 +8211,7 @@ function pjSettingsCard(c){
   }
   // evaluators
   card.append(Object.assign(el("div"),{textContent:"Guest evaluators",style:"font-weight:700;margin-top:14px"}));
-  card.append(Object.assign(el("div","sm mut"),{textContent:"Add a guest by their Google email. They open the evaluator link, sign in with that account, and see only the evaluation page: the groups, where to find their files and their own score sheet. Instructors on the allowlist can evaluate from this page.",style:"margin-top:2px;line-height:1.45"}));
+  card.append(Object.assign(el("div","sm mut"),{textContent:"Add a guest by their Google email. They open the evaluator link, sign in with that account, and see only the evaluation page: the groups, where to find their files and their own score sheet. Instructors on the allowlist can evaluate from this page. Any Google account works and no rules change is needed. If it isn't an IIML account, opening the uploaded files also needs their Gmail in storage.rules (reader()).",style:"margin-top:2px;line-height:1.45"}));
   const evs=Object.keys(c.ev).map(k=>Object.assign({k}, c.ev[k])).filter(v=>v && v.email);
   const el2=el("div"); el2.style.cssText="display:flex;flex-direction:column;gap:4px;margin-top:6px";
   if(!evs.length) el2.append(Object.assign(el("div","sm mut"),{textContent:"No guest evaluators yet."}));
@@ -9734,7 +9767,14 @@ function sessionTile(){
   hb.textContent = hold ? "On hold — Go live ▶" : "⏸ Hold";
   hb.title = hold ? "Students see a waiting screen. Click to go live." : "Freeze what students see (a waiting screen) while you set up or test.";
   hb.onclick=()=>writeControl({hold: !hold});
-  g3.append(hb); bar.append(g3);
+  g3.append(hb);
+  if(studentReadOnly()){   // opening a game while students can't write would silently lose every submission
+    const ro=el("button","ghost-btn hold-on", gateAll==="readonly" ? "🔒 Read-only (all courses)" : "🔒 Read-only");
+    ro.title="Students can't submit anything. Change it in Course config → Student access.";
+    ro.onclick=()=>{ cfgMode=true; render(); };
+    g3.append(ro);
+  }
+  bar.append(g3);
   return bar;
 }
 
@@ -10438,6 +10478,8 @@ function courseConfig(){
 
   const grid=el("div","cfg-grid");
   grid.append(courseCard());
+  grid.append(studentAccessCard());
+  grid.append(instructorsCard());
 
   const sRost=el("div","rail-sec");
   sRost.append(Object.assign(el("h3"),{textContent:"Course roster"}));
@@ -10464,12 +10506,72 @@ function courseConfig(){
   sD.append(Object.assign(el("div","sm mut"),{textContent:"Class “"+ROOM+"”. Export downloads every session's submissions as CSV — keep it for your records and analysis."}));
   const expB=el("button","btn neutral wide","Export all data (CSV)"); expB.style.marginTop="8px"; expB.onclick=exportCSV;
   sD.append(expB);
+  const gpB=el("button","btn neutral wide","Game participation (Excel) — for game marks"); gpB.style.marginTop="8px"; gpB.onclick=exportParticipationXlsx;
+  gpB.title="One row per student: which game and round they played (1), rounds per game, and sessions played.";
+  sD.append(gpB);
   if(haveRoster()){ const ap=el("button","btn neutral wide","Attendance register (PDF)…"); ap.style.marginTop="8px";
     ap.onclick=()=>{ cfgMode=false; rollSection=curMSection(); rollSess=null; rollSearch=""; rollMode=true; attExpOpen=true; attExpDraft=null; render(); }; sD.append(ap); }
   grid.append(sD);
 
   wrap.append(grid);
   return wrap;
+}
+/* "Student access" — the switch the DATABASE RULES enforce (tools/rules/build-rules.js): control.studentWrites for this course,
+   gate/all for every course. Read-only = students can sign in and read (My page, results, attendance, their project) but
+   every student write — submissions, game rooms, project groups — is refused by the server. Instructors are never affected;
+   guest evaluators can still save their own marks. Storage uploads are separate (storage.rules). */
+function studentAccessCard(){
+  const s=el("div","rail-sec"), ro=!!(control && control.studentWrites==="readonly"), all=gateAll==="readonly";
+  s.append(Object.assign(el("h3"),{textContent:"Student access"}));
+  s.append(Object.assign(el("div","sm mut"),{textContent:"What students in “"+(courseName()||ROOM)+"” can do. Enforced by the database rules, not just hidden buttons. Instructors are never affected, and guest evaluators can still save their own marks.",style:"margin:-4px 0 8px;line-height:1.45"}));
+  const row=el("div"); row.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+  const mk=(label,on,val,ask)=>{ const b=el("button", on?"btn":"btn neutral", (on?"✓ ":"")+label); b.type="button";
+    b.onclick=()=>{ if(on) return; if(ask && !confirm(ask)) return; writeControl({studentWrites:val}).then(()=>toast(val==="readonly"?"Students are read-only now":"Students can submit again")); };
+    return b; };
+  row.append(mk("▶ Play & submit", !ro, "open", null),
+    mk("🔒 Read only", ro, "readonly", "Make “"+(courseName()||ROOM)+"” read-only for students?\n\nThey can still sign in and see My page, results, attendance and their project, but they can't submit, join or change anything. Instructors are unaffected. You can switch back any time."));
+  s.append(row);
+  s.append(Object.assign(el("div","sm"),{textContent: ro ? "Now: read-only. Students can look, not change anything." : "Now: normal. Students can play, submit and work on their project.", style:"margin-top:8px;font-weight:600"}));
+  if(control && control.phase==="open" && ro) s.append(Object.assign(el("div","note-box"),{textContent:"⚠ A round is open, but students can't submit while the course is read-only.",style:"margin-top:8px"}));
+  const em=el("div"); em.style.cssText="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)";
+  em.append(Object.assign(el("div","sm"),{innerHTML:"<b>Emergency: every course</b> — "+(all?"<span style=\"color:var(--bad,#c0392b)\">ON: students in ALL courses are read-only.</span>":"off.")}));
+  em.append(Object.assign(el("div","sm mut"),{textContent:"Use this if something is being changed that shouldn't be (as on 5 Dec). It overrides every course's own setting until you switch it off.",style:"margin-top:2px"}));
+  const eb=el("button", all?"btn":"ghost-btn", all?"Switch off — students back to each course's setting":"🚨 Freeze all courses"); eb.type="button"; eb.style.marginTop="8px";
+  eb.onclick=()=>{ if(!all && !confirm("Freeze ALL courses?\n\nStudents in every course become read-only at once, until you switch this off.")) return;
+    fb.ref(GATE_PATH+"/all").set(all?null:"readonly").then(()=>toast(all?"All-courses freeze is off":"All courses frozen"), e=>toast("Couldn't change it: "+((e&&e.code)||e))); };
+  em.append(eb); s.append(em);
+  return s;
+}
+/* "Instructors" — extra instructor accounts in admins/<email> (full access to every course, enforced by the rules).
+   The built-in ones (INSTRUCTOR_EMAILS, also in the rules) can't be removed here. */
+let _adminDraft={email:"", name:""};
+function instructorsCard(){
+  const s=el("div","rail-sec");
+  s.append(Object.assign(el("h3"),{textContent:"Instructors"}));
+  s.append(Object.assign(el("div","sm mut"),{textContent:"Accounts with the instructor console and full access to every course. Add a co-instructor or TA here — no rules change needed. Guest project evaluators are added on the Projects page instead.",style:"margin:-4px 0 8px;line-height:1.45"}));
+  const list=el("div"); list.style.cssText="display:flex;flex-direction:column;gap:4px";
+  INSTRUCTOR_EMAILS.forEach(e=>{ const r=el("div","sm"); r.append(Object.assign(el("span","mono"),{textContent:e}), Object.assign(el("span","mut"),{textContent:" · built in"})); list.append(r); });
+  Object.keys(dbAdmins).forEach(k=>{ const a=dbAdmins[k]||{}; if(!a.email || isBuiltInInstructor(a.email)) return;
+    const r=el("div","sm"); r.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+    r.append(Object.assign(el("b"),{textContent:a.name||a.email}), Object.assign(el("span","mono mut"),{textContent:a.email}));
+    const x=el("button","linkbtn","Remove"); x.type="button";
+    x.onclick=()=>{ if(String(a.email).toLowerCase()===String(authUser&&authUser.email||"").toLowerCase()){ toast("You can't remove yourself"); return; }
+      if(!confirm("Remove "+(a.name||a.email)+" as an instructor? They lose the console and instructor access to every course.")) return;
+      fb.ref(ADMINS_PATH+"/"+k).remove().then(()=>toast("Removed"), e=>toast("Couldn't remove: "+((e&&e.code)||e))); };
+    r.append(x); list.append(r); });
+  s.append(list);
+  const ar=el("div"); ar.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center";
+  const nm=el("input"); nm.placeholder="Name"; nm.value=_adminDraft.name; nm.maxLength=60; nm.style.cssText="flex:1 1 140px;padding:8px 10px"; nm.oninput=()=>{ _adminDraft.name=nm.value; };
+  const em=el("input"); em.type="email"; em.placeholder="Google email"; em.value=_adminDraft.email; em.maxLength=120; em.style.cssText="flex:2 1 220px;padding:8px 10px"; em.oninput=()=>{ _adminDraft.email=em.value; };
+  const ab=el("button","btn","Add instructor"); ab.type="button";
+  ab.onclick=()=>{ const e=String(em.value||"").trim().toLowerCase(), n=String(nm.value||"").trim();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){ toast("Enter their Google email"); return; }
+    if(isInstructorEmail(e)){ toast("That's already an instructor"); return; }
+    if(!confirm("Give "+(n||e)+" ("+e+") full instructor access to EVERY course?\n\nThey get the console, can change data and can add or remove other instructors.")) return;
+    fb.ref(ADMINS_PATH+"/"+encodeKey(e)).set({email:e, name:n||e, by:String(authUser&&authUser.email||""), ts:Date.now()})
+      .then(()=>{ _adminDraft={email:"",name:""}; toast("Added — they sign in with that Google account"); }, err=>toast("Couldn't add: "+((err&&err.code)||err))); };
+  ar.append(nm, em, ab); s.append(ar);
+  return s;
 }
 /* The "Student page" config card (what appears on students' My page) — lives on the Course config
    page. All state is `control.hub`; see the Student hub notes in CLAUDE.md. */
@@ -10582,6 +10684,119 @@ function exportCSV(){
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1500);
     toast(rows.length+" rows exported");
   }catch(e){ toast("Export failed"); }
+}
+/* ── Game participation workbook (.xlsx) — for giving marks for games ──
+   One row per roster student (roster order; audit/dropped flagged), then anyone not on the roster who played.
+   Sheet "Rounds": a column per session · game · round (sections merged: S5 G1 R1 in Section A or B is one column),
+   1 = submitted. "By game": rounds played per game. "By session": 1 = played something that session. Counts use isDone
+   (discarded rounds and unfinished matches don't count), leave out practice-bot records, and include entries a partner
+   recorded for the student (proxy). Built here as a minimal SpreadsheetML zip with pjZip — no library. */
+const xlEsc = s => String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
+const xlCol = n => { let s=""; n++; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; };   // 0 → A
+/* rows: arrays of cells — a number, a string, null (empty) or {v, s} with a style index (see xlStyles). */
+function xlSheet(rows, o={}){
+  const w=(o.widths||[]).map((x,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+x+'" customWidth="1"/>').join("");
+  const pane = (o.fr||o.fc) ? '<pane'+(o.fc?' xSplit="'+o.fc+'"':'')+(o.fr?' ySplit="'+o.fr+'"':'')+' topLeftCell="'+xlCol(o.fc||0)+((o.fr||0)+1)+'" activePane="bottomRight" state="frozen"/>' : "";
+  const body=rows.map((r,ri)=>'<row r="'+(ri+1)+'"'+(o.hdrRows&&ri<o.hdrRows?' ht="30" customHeight="1"':'')+'>'+r.map((c,ci)=>{
+    if(c==null || c==="") { return ""; }
+    const v=(typeof c==="object")?c.v:c, st=(typeof c==="object"&&c.s)?' s="'+c.s+'"':"", ref=xlCol(ci)+(ri+1);
+    if(v==null || v==="") return st?'<c r="'+ref+'"'+st+'/>':"";
+    return typeof v==="number" ? '<c r="'+ref+'"'+st+'><v>'+v+'</v></c>' : '<c r="'+ref+'"'+st+' t="inlineStr"><is><t xml:space="preserve">'+xlEsc(v)+'</t></is></c>';
+  }).join("")+'</row>').join("");
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<sheetViews><sheetView workbookViewId="0">'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
+    +(w?'<cols>'+w+'</cols>':'')+'<sheetData>'+body+'</sheetData>'+(o.filter?'<autoFilter ref="'+o.filter+'"/>':'')+'</worksheet>';
+}
+/* Styles: 0 normal · 1 header (bold, grey, centred, wrapped) · 2 played (green, centred) · 3 bold · 4 title · 5 muted · 6 centred number */
+const xlStyles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  +'<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Calibri"/></font></fonts>'
+  +'<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7E6E6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC6EFCE"/><bgColor indexed="64"/></patternFill></fill></fills>'
+  +'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>'
+  +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+  +'<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+  +'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>'
+  +'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+  +'<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+  +'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="0"/></xf>'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs>'
+  +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+function xlWorkbook(sheets){   // sheets: [{name, xml}] → Blob
+  const te=new TextEncoder(), x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const files=[
+    {name:"[Content_Types].xml", data:x+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("")+'</Types>'},
+    {name:"_rels/.rels", data:x+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:"xl/workbook.xml", data:x+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+xlEsc(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join("")+'</sheets>'
+      +(sheets.some(s=>s.filter)?'<definedNames>'+sheets.map((s,i)=>s.filter?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">\''+xlEsc(s.name).replace(/'/g,"''")+'\'!'+s.filter.split(":").map(r=>r.replace(/^([A-Z]+)(\d+)$/,"$$$1$$$2")).join(":")+'</definedName>':'').join("")+'</definedNames>':'')+'</workbook>'},
+    {name:"xl/_rels/workbook.xml.rels", data:x+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join("")+'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:"xl/styles.xml", data:xlStyles}
+  ].concat(sheets.map((s,i)=>({name:"xl/worksheets/sheet"+(i+1)+".xml", data:s.xml})));
+  const blob=pjZip(files.map(f=>({name:f.name, data:te.encode(f.data)})));
+  return new Blob([blob],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+/* The data behind the workbook (also what the test checks): columns = played session·game·round, rows = students. */
+function participationData(){
+  const cols={}, people={}, order=[];
+  const gameIdx=g=>{ const i=Object.keys(GAMES).indexOf(g); return i<0?999:i; };
+  rosterList.forEach(e=>{ if(people[e.email]) return; people[e.email]={key:e.email, sid:e.sid||"", name:e.name||e.email, section:e.section||"", email:e.email,
+    status:e.drop?"Dropped":e.audit?"Audit":"Enrolled", cells:new Set()}; order.push(e.email); });
+  Object.values(allSubs).forEach(s=>{
+    if(!s || s.bot || !s.roundKey || !isDone(s)) return;
+    const sid=String(s.studentId||""); if(!sid || /^bot:/.test(sid)) return;
+    const pk=parseRoundKey(s.roundKey); if(!pk) return;
+    const ck=pk.session+"|"+pk.game+"|"+pk.round;
+    const c=cols[ck]||(cols[ck]={key:ck, session:pk.session, game:pk.game, round:pk.round, ts:Infinity, n:0, secs:new Set()});
+    c.ts=Math.min(c.ts, s.ts||Infinity); if(pk.section) c.secs.add(pk.section);
+    const rn=roster[sid.toLowerCase()];
+    const pkey=rn ? rn.email : "guest:"+sid.toLowerCase();
+    if(!people[pkey]){ people[pkey]={key:pkey, sid:s.sid||"", name:s.name||sid, section:secOf(s)||"", email:sid.includes("@")?sid:"", status:"Not on roster", cells:new Set()}; order.push(pkey); }
+    if(!people[pkey].cells.has(ck)){ people[pkey].cells.add(ck); c.n++; }
+  });
+  const list=Object.values(cols).sort((a,b)=> sessOrd(a.session)-sessOrd(b.session) || (a.ts-b.ts) || gameIdx(a.game)-gameIdx(b.game) || a.round-b.round);
+  return {cols:list, people:order.map(k=>people[k])};
+}
+function exportParticipationXlsx(){
+  const D=participationData();
+  if(!D.cols.length){ toast("No game submissions recorded in this course yet."); return; }
+  const gName=g=>(GAMES[g]?GAMES[g].short+" "+GAMES[g].name:g);
+  const games=[...new Set(D.cols.map(c=>c.game))].sort((a,b)=>{ const k=Object.keys(GAMES); return (k.indexOf(a)<0?999:k.indexOf(a))-(k.indexOf(b)<0?999:k.indexOf(b)); });
+  const sessions=[...new Set(D.cols.map(c=>c.session))].sort((a,b)=>sessOrd(a)-sessOrd(b));
+  const roundsOf=g=>D.cols.filter(c=>c.game===g).length;
+  const H=t=>({v:t,s:1}), id=(p,i)=>[{v:i+1,s:6}, p.sid, p.name, {v:p.section,s:6}, p.status];
+  const idHead=[H("S.No"),H("Roll No"),H("Name"),H("Section"),H("Status")], idW=[6,12,30,8,13];
+  // Sheet 1 — every round
+  const r1=[ [null,null,null,null,{v:"Session →",s:3}].concat(D.cols.map(c=>H(sessLabel(c.session)))).concat([null,null,null]),
+    [null,null,null,null,{v:"Game →",s:3}].concat(D.cols.map(c=>H(gName(c.game)))).concat([null,null,null]),
+    idHead.concat(D.cols.map(c=>H("Round "+c.round+(c.secs.size?" ("+[...c.secs].sort().join("+")+")":"")))).concat([H("Rounds played"),H("Games played"),H("Sessions played")]) ];
+  D.people.forEach((p,i)=>{ const gs=new Set(), ss=new Set(); D.cols.forEach(c=>{ if(p.cells.has(c.key)){ gs.add(c.game); ss.add(c.session); } });
+    r1.push(id(p,i).concat(D.cols.map(c=>p.cells.has(c.key)?{v:1,s:2}:null)).concat([{v:p.cells.size,s:6},{v:gs.size,s:6},{v:ss.size,s:6}])); });
+  r1.push([null,null,{v:"Students who played",s:3},null,null].concat(D.cols.map(c=>({v:c.n,s:3}))));
+  const last1=xlCol(5+D.cols.length+2);
+  // Sheet 2 — rounds played per game
+  const r2=[ idHead.concat(games.map(g=>H(gName(g)+" ("+roundsOf(g)+(roundsOf(g)===1?" round)":" rounds)")))).concat([H("Rounds played"),H("Games played")]) ];
+  D.people.forEach((p,i)=>{ const per=games.map(g=>D.cols.filter(c=>c.game===g && p.cells.has(c.key)).length);
+    r2.push(id(p,i).concat(per.map(n=>n?{v:n,s:2}:null)).concat([{v:p.cells.size,s:6},{v:per.filter(Boolean).length,s:6}])); });
+  // Sheet 3 — played anything that session
+  const r3=[ idHead.concat(sessions.map(s=>H(sessLabel(s)))).concat([H("Sessions played")]) ];
+  D.people.forEach((p,i)=>{ const per=sessions.map(s=>D.cols.some(c=>c.session===s && p.cells.has(c.key)));
+    r3.push(id(p,i).concat(per.map(b=>b?{v:1,s:2}:null)).concat([{v:per.filter(Boolean).length,s:6}])); });
+  // Sheet 4 — what the numbers mean
+  const now=new Date(), stamp=now.toLocaleString("en-IN",{timeZone:"Asia/Kolkata", dateStyle:"medium", timeStyle:"short"})+" IST";
+  const r4=[[{v:"Game participation — "+(courseName()||ROOM),s:4}],[{v:"Exported "+stamp+" · course link ?class="+ROOM,s:5}],[],
+    ["Rounds: a column per session · game · round. 1 = the student submitted in that round. Sections are merged: Round 1 of G1 in S5 counts whether it was played in Section A or B (the sections that played it are in brackets)."],
+    ["By game: how many rounds of each game the student played (the header shows how many rounds were run)."],
+    ["By session: 1 = the student played at least one game that session (this is game participation, not the roll-call attendance)."],
+    ["Counted: finished submissions only. Left out: discarded rounds, unfinished matches, practice games against the bot. A game a partner recorded for the student counts as played."],
+    ["Students: everyone on the roster, in roster order (Status shows Audit / Dropped), then anyone not on the roster who played (Status: Not on roster)."],
+    ["Columns: "+D.cols.length+" rounds in "+games.length+" games across "+sessions.length+" sessions · "+D.people.length+" students listed."]];
+  const blob=xlWorkbook([
+    {name:"Rounds", xml:xlSheet(r1,{fr:3, fc:3, hdrRows:3, widths:idW.concat(D.cols.map(()=>11)).concat([10,10,10]), filter:"A3:"+last1+(3+D.people.length)}), filter:"A3:"+last1+(3+D.people.length)},
+    {name:"By game", xml:xlSheet(r2,{fr:1, fc:3, hdrRows:1, widths:idW.concat(games.map(()=>16)).concat([10,10]), filter:"A1:"+xlCol(5+games.length+1)+(1+D.people.length)}), filter:"A1:"+xlCol(5+games.length+1)+(1+D.people.length)},
+    {name:"By session", xml:xlSheet(r3,{fr:1, fc:3, hdrRows:1, widths:idW.concat(sessions.map(()=>7)).concat([10])})},
+    {name:"About", xml:xlSheet(r4,{widths:[140]})}
+  ]);
+  pjSaveBlob(blob, ROOM+"-game-participation-"+now.toISOString().slice(0,10)+".xlsx");
+  toast("Downloaded: "+D.people.length+" students × "+D.cols.length+" rounds");
 }
 /* A student's submitted response, formatted for the game they played. */
 function subValue(s){
