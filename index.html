@@ -257,6 +257,24 @@ svg{display:block; width:100%; height:auto; overflow:visible}
   .c2-tab{flex:none} .c2-nav .linkbtn{display:none}
   .btn.c2-primary{width:100%}
 }
+.c2-details{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow)}
+.c2-details>summary{cursor:pointer;font-weight:700;color:var(--ink-2);padding:4px 0}
+.c2-details[open]>summary{margin-bottom:10px}
+.c2-details>.card{box-shadow:none;border:none;padding:0}
+/* Phone = remote control: the menu becomes a bottom bar and the big button stays on screen above it. */
+@media(max-width:700px){
+  .c2{padding-bottom:190px}
+  .c2-nav{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:60;border-radius:0;border-width:1px 0 0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;overflow-x:auto;box-shadow:0 -2px 12px rgba(0,0,0,.08)}
+  .c2-nav .c2-course{display:none}
+  .c2-tab{flex-direction:column;gap:1px;padding:6px 6px;font-size:.66rem;min-width:52px;align-items:center;position:relative}
+  .c2-tab .c2-ic{font-size:1.1rem;width:auto}
+  .c2-badge{position:absolute;top:0;right:2px;margin:0}
+  .c2-now{padding:14px}
+  .c2-now .c2-actions{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:59;background:var(--surface);border-top:1px solid var(--line);padding:8px 10px;margin:0;box-shadow:0 -2px 12px rgba(0,0,0,.06)}
+  .c2-now .c2-actions .ghost-btn{flex:1 1 40%}
+  .c2-tiles{gap:6px} .c2-tile{padding:6px 8px} .c2-tv{font-size:1rem}
+  .c2-more .ghost-btn{flex:1 1 45%}
+}
 .console{display:grid; grid-template-columns:1fr; grid-template-areas:"sw" "top" "main"; gap:20px; align-items:start}
 .console>.console-sw{grid-area:sw}
 .console>.console-top{grid-area:top}
@@ -615,7 +633,7 @@ textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
    app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
    Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
 (function(){
-  const V="2026-12-06.011", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  const V="2026-12-07.001", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
   apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
   authDomain:        "game-theory-live.firebaseapp.com",
   databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
