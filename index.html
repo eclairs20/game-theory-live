@@ -198,6 +198,65 @@ svg{display:block; width:100%; height:auto; overflow:visible}
 
 /* The console is a single full-width column: a full-width exercise picker (TOP), then the live
    main panel (Parameters stacks at its top when a game is chosen). No side rail. */
+/* New instructor console (32-console2.js) */
+.c2-try{margin-left:auto}
+.c2{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start;max-width:1280px;margin:0 auto}
+.c2>*{min-width:0}
+.c2-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow)}
+.c2-course{text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:4px 6px 10px;margin-bottom:6px;cursor:pointer;color:var(--ink)}
+.c2-cname{font-weight:700;font-size:.98rem;color:var(--ink)}
+.c2-tab{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:none;border-radius:var(--radius-sm);padding:9px 10px;font:inherit;font-weight:600;font-size:.9rem;color:var(--ink-2);cursor:pointer}
+.c2-tab:hover{background:var(--surface-2)}
+.c2-tab.on{background:var(--accent-wash);color:var(--accent-ink)}
+.c2-ic{width:22px;text-align:center}
+.c2-badge{margin-left:auto;background:var(--gold);color:#fff;border-radius:999px;font-size:.7rem;padding:1px 7px}
+.c2-head h2{font-size:1.4rem;margin:0}
+.c2-sess{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;box-shadow:var(--shadow)}
+.c2-sess-t{font-family:var(--display,inherit);font-weight:700;font-size:1.15rem;color:var(--ink)}
+.c2-secs{display:flex;gap:6px;flex-wrap:wrap}
+.ghost-btn.c2-on{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-wash)}
+.c2-check{border-radius:var(--radius-sm);padding:10px 14px;font-size:.9rem}
+.c2-check.ok{background:var(--good-wash);color:var(--good);font-weight:600}
+.c2-check.bad{background:var(--gold-wash);border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));display:flex;flex-direction:column;gap:8px}
+.c2-check-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 0}
+.c2-today{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.c2-now{background:var(--surface);border:2px solid var(--accent);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.c2-now-t{font-size:1.35rem;margin:4px 0 12px;color:var(--ink)}
+.c2-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.c2-tile{background:var(--surface-2);border-radius:var(--radius-sm);padding:8px 10px}
+.c2-tile.good .c2-tv{color:var(--good)} .c2-tile.gold .c2-tv{color:var(--gold)} .c2-tile.warn .c2-tv{color:var(--warn,var(--gold))}
+.c2-tv{font-weight:700;font-size:1.15rem;color:var(--ink);font-family:var(--mono,inherit)}
+.c2-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn.c2-primary{font-size:1.05rem;padding:14px 24px;min-width:220px}
+.c2-more{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.c2-settings{margin-top:14px} .c2-settings summary{cursor:pointer;font-weight:600;color:var(--ink-2);font-size:.9rem}
+.c2-plan{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.c2-plan-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.c2-plan-sel{font:inherit;font-size:.8rem;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:150px}
+.c2-items{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:4px}
+.c2-item{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:8px;font-size:.88rem;color:var(--ink-2);flex-wrap:wrap}
+.c2-item.now{background:var(--accent-wash);color:var(--accent-ink);font-weight:700}
+.c2-item.done{color:var(--muted)} .c2-item.done .c2-mark{color:var(--good)}
+.c2-mark{width:16px;text-align:center;flex:none}
+.c2-il{flex:1 1 120px;min-width:0}
+.c2-tools{display:flex;gap:3px;flex-wrap:wrap}
+.c2-mini{border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);border-radius:6px;font-size:.72rem;padding:2px 6px;cursor:pointer;font-weight:600}
+.c2-add{width:100%;margin-top:4px}
+.c2-picker{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.c2-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
+.c2-plan .c2-pick-grid{grid-template-columns:1fr}
+.c2-pick{text-align:left;border:1px solid var(--line);background:var(--surface-2);border-radius:var(--radius-sm);padding:8px 10px;cursor:pointer;color:var(--ink)}
+.c2-pick:hover{border-color:var(--accent)} .c2-pick .n{font-weight:600;font-size:.86rem} .c2-pick .d{font-size:.72rem;color:var(--muted)}
+.c2-courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.c2-ccard{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;cursor:pointer;box-shadow:var(--shadow)}
+.c2-ccard.on{border:2px solid var(--accent)} .c2-ccard.practice{background:var(--gold-wash)}
+@media(max-width:900px){
+  .c2{grid-template-columns:minmax(0,1fr)} .c2-today{grid-template-columns:minmax(0,1fr)} .c2-today>*{min-width:0}
+  .c2-nav{position:static;flex-direction:row;overflow-x:auto;padding:8px;align-items:center}
+  .c2-course{border-bottom:none;border-right:1px solid var(--line);margin:0 6px 0 0;padding:4px 10px 4px 4px;flex:none}
+  .c2-tab{flex:none} .c2-nav .linkbtn{display:none}
+  .btn.c2-primary{width:100%}
+}
 .console{display:grid; grid-template-columns:1fr; grid-template-areas:"sw" "top" "main"; gap:20px; align-items:start}
 .console>.console-sw{grid-area:sw}
 .console>.console-top{grid-area:top}
@@ -556,7 +615,7 @@ textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
    app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
    Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
 (function(){
-  const V="2026-12-06.010", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  const V="2026-12-06.011", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
   apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
   authDomain:        "game-theory-live.firebaseapp.com",
   databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
