@@ -600,13 +600,21 @@ const REQUIRE_GOOGLE = true;
    e.g. 2026-10-03.002). An instructor loading a newer build writes it to control.appVersion; any
    client whose embedded APP_VERSION is older then shows a "new version — Refresh" banner so a
    returning student on a GitHub-Pages-cached copy can pull the latest. Never auto-reloads. */
-const APP_VERSION = "2026-12-06.002";
+const APP_VERSION = "2026-12-06.003";
 /* Extra instructors added from the app (Course config → Instructors): admins/<encodeKey(email)> = {email, name, by, ts}.
    The two above stay built in (and in the database rules), so nobody can be locked out. */
 let dbAdmins={};
 /* Student write switches the database rules enforce (see tools/rules/build-rules.js): control.studentWrites per course,
    and gate/all for every course at once. "readonly" = students can read but not write anything. */
 let gateAll=null;
+/* Who can open a course (7 Dec 2026, see tools/rules/build-rules.js): ‹room›/access/<email> is the course's allow list
+   (roster addresses, synced whenever the roster is saved, + students approved from a request); control.registration="on"
+   makes the rules admit ONLY that list (plus instructors / guest evaluators). An account the rules turn away sees the
+   "Request access" screen and may write only ‹room›/requests/<its own email>. */
+let accessDenied=false, myReq=null, myReqLoaded=false, _accWatch=null;   // a student the rules turned away
+let accessList={}, accessReqs={}, _accAdminOn=false;                      // instructor: the list + requests
+const regOn = ()=> !!(control && control.registration==="on");
+const isPermDenied = e => /permission/i.test(String((e && (e.code||e.message)) || e || ""));
 const isInstructorEmail = e => !!e && (INSTRUCTOR_EMAILS.some(x=>x.toLowerCase()===String(e).toLowerCase())
   || !!dbAdmins[encodeKey(String(e).toLowerCase())]);
 const isBuiltInInstructor = e => !!e && INSTRUCTOR_EMAILS.some(x=>x.toLowerCase()===String(e).toLowerCase());
@@ -1016,6 +1024,8 @@ const SUB_DOC = (key,sid)=> SUBS_PATH()+"/"+key+"__"+encodeKey(sid);
 const COURSES_PATH = "courses";                              // global: courses/<id> = {name, createdAt}
 const GATE_PATH = "gate";                                    // global: gate/all = "readonly" freezes students in every course
 const ADMINS_PATH = "admins";                                // global: admins/<email> = {email, name, by, ts} (extra instructors)
+const ACCESS_PATH = ()=> ROOM+"/access";                     // ‹room›/access/<email> = {email, name, src:"roster"|"request", by?, ts}
+const REQ_PATH = ()=> ROOM+"/requests";                      // ‹room›/requests/<email> = {email, name, note?, ts, status?:"approved"|"declined", by?, at?}
 const ENROLL_DOC = email => "enroll/"+encodeKey(String(email).toLowerCase());   // enroll/<email> = {<courseId>:true}
 const haveRoster = ()=> rosterList.length>0;
 function setRoster(val){
@@ -1457,7 +1467,9 @@ function onCourses(snap){ courses = snap.val()||{}; render(); }
 function onEnroll(snap){ enroll = snap.val()||{}; maybeAutoRoute(); render(); }
 function attachData(){
   if(listenersOn) return; listenersOn=true;
-  fb.ref(CTRL_PATH()).on("value", onCtrl, err=>{ console.warn("control",err); renderRulesError(); });
+  fb.ref(CTRL_PATH()).on("value", onCtrl, err=>{ console.warn("control",err);
+    if(isPermDenied(err) && authUser && authUser.email && !isBuiltInInstructor(authUser.email)){ onAccessDenied(); return; }   // not on this course's list
+    renderRulesError(); });
   const subErr=err=>{ console.warn("subs",err); };
   allSubs={};   // rebuilt from child events below
   fb.ref(SUBS_PATH()).on("child_added", onSubChild, subErr);
@@ -1477,6 +1489,8 @@ function detachData(){
   if(!listenersOn) return; listenersOn=false;
   try{ fb.ref(CTRL_PATH()).off(); fb.ref(SUBS_PATH()).off(); fb.ref(ROSTER_PATH()).off(); fb.ref(SCHEDULE_PATH()).off(); fb.ref(COURSES_PATH).off(); fb.ref(GATE_PATH).off(); fb.ref(ADMINS_PATH).off(); }catch(e){}
   gateAll=null; dbAdmins={};
+  accessUnwatch(); accessDenied=false;
+  if(_accAdminOn){ try{ fb.ref(ACCESS_PATH()).off(); fb.ref(REQ_PATH()).off(); }catch(e){} _accAdminOn=false; accessList={}; accessReqs={}; }
   if(_subsRenderT){ clearTimeout(_subsRenderT); _subsRenderT=null; }
   control=null; controlLoaded=false; allSubs={}; roster={}; rosterList=[]; schedule=[]; scheduleLoaded=false; courses={}; enroll={}; recompute();
 }
@@ -1611,6 +1625,7 @@ async function writeRoster(list){
       try{ if(!courses[ROOM]) await fb.ref(COURSES_PATH+"/"+ROOM).update({name:(courses[ROOM]&&courses[ROOM].name)||ROOM, createdAt:Date.now()}); }catch(e){}
       try{ const up={}; list.forEach(e=>{ [e.email,e.email2].forEach(a=>{ if(a&&String(a).includes("@")) up[encodeKey(String(a).toLowerCase())+"/"+ROOM]=true; }); }); if(Object.keys(up).length) await fb.ref("enroll").update(up); }catch(e){}
     }
+    try{ await syncAccess(list); }catch(e){ toast("Roster saved, but the course's access list didn't update — use Who can open → Update from the roster"); }
     return true;
   }catch(e){ toast("Couldn't save roster"); return false; }
 }
@@ -1819,6 +1834,7 @@ function viewKey(){
     curStudentTab(), practiceGame||"", lessonMode||"", hubOn()?"hub":"", diagAsId||"",
     projOn()?"pj":"", (control&&control.proj&&control.proj.locked)?"pjl":"", isEvaluator()?"ev":"", projMode?"pm":"",
     studentReadOnly()?"ro":"", Object.keys(dbAdmins).length,
+    accessDenied?("acc:"+(myReqLoaded?(myReq?(myReq.status||"pending"):"none"):"?")):"",
     control&&control.activeGame==="robot"?rbPhase():"", control&&control.activeGame==="placement"?psStep()+(psTimeUp()?"/up":""):""].join("|");
 }
 let lastViewKey=null, presentMode=false, lessonMode=null, studentTab=null, practiceGame=null, studentResK=null;
@@ -1863,6 +1879,7 @@ function render(){
   syncCfgBtn();
   syncProjBtn();
   syncLogoutBtn();
+  accessAdminEnsure();
   const app = $("#app");
   // Axelrod Tournament teams listener: the instructor console (setting up) and students on the live class tab.
   const wantRobot = !!(control && control.activeGame==="robot" && control.phase!=="revealed" && curKey && !diagOn()
@@ -1922,6 +1939,8 @@ function render(){
   } else if(!HAS_CLASS_PARAM && !isTeacher() && authUser && !routed && myCourses().length>1){
     // Signed-in student on the bare link, enrolled in more than one course → let them choose.
     next = coursePicker();
+  } else if(accessDenied && !isTeacher()){
+    next = accessRequestView();   // the rules turned this account away: "Request access"
   } else {
     if(!isTeacher() && isEvaluator()){ const ae=document.activeElement; if(ae && ae.id && ae.id.indexOf("pj_")===0 && (ae.tagName==="INPUT"||ae.tagName==="TEXTAREA") && app.contains(ae)) return; }   // typing a score: the blur redraw catches up
     try{ next = isTeacher() ? teacherConsole() : isEvaluator() ? projEvalPage() : studentRoot(); }
@@ -10258,6 +10277,7 @@ function teacherConsole(){
     main.append(hn);
   }
   const sBan=scheduleBanner(); if(sBan) main.append(sBan);
+  const rBan=accessReqBanner(); if(rBan) main.append(rBan);
   main.append(sessionTile());
   const g=control&&control.activeGame;
   if(runUndoOn()){
@@ -10320,7 +10340,9 @@ function syncCfgBtn(){
   const b=$("#cfgBtn"); if(!b) return;
   const show = isTeacher() && !rollMode && !presentMode && !lessonMode && !cfgMode && !projMode;
   b.hidden=!show;
-  if(show) b.onclick=()=>{ cfgMode=true; render(); };
+  if(show){ b.onclick=()=>{ cfgMode=true; render(); };
+    const n=pendingReqs().length, t="⚙ Course config"+(n?" · 🙋 "+n:""); if(b.textContent!==t) b.textContent=t;
+    b.title=n?(n+" request"+(n===1?"":"s")+" to join this course — open Course config → Who can open"):""; }
 }
 /* Top-bar "Log out" — instructor-only; closes the console (and signs out of Google). Replaces the
    old "This device" rail card. */
@@ -10478,6 +10500,7 @@ function courseConfig(){
 
   const grid=el("div","cfg-grid");
   grid.append(courseCard());
+  grid.append(whoCanOpenCard());
   grid.append(studentAccessCard());
   grid.append(instructorsCard());
 
@@ -10571,6 +10594,176 @@ function instructorsCard(){
     fb.ref(ADMINS_PATH+"/"+encodeKey(e)).set({email:e, name:n||e, by:String(authUser&&authUser.email||""), ts:Date.now()})
       .then(()=>{ _adminDraft={email:"",name:""}; toast("Added — they sign in with that Google account"); }, err=>toast("Couldn't add: "+((err&&err.code)||err))); };
   ar.append(nm, em, ab); s.append(ar);
+  return s;
+}
+/* ═══ Who can open this course: allow list + "Request access" (7 Dec 2026) ═══
+   Rules: tools/rules/build-rules.js (ROOM_MEMBER). The list is ‹room›/access; requests ‹room›/requests; the switch
+   control.registration. Nothing here changes who gets in until the switch is "on" — except that a request an instructor
+   approves always lets that account in (an approved Gmail, too). */
+const accKey = e => encodeKey(String(e||"").trim().toLowerCase());
+/* The list entries the roster should produce: every primary and email2 address → {email, name, src:"roster"}. */
+function rosterAccessMap(list){ const m={};
+  (list||[]).forEach(e=>{ if(!e) return; [e.email, e.email2].forEach(a=>{ a=String(a||"").trim().toLowerCase(); if(!a.includes("@")) return;
+    m[accKey(a)]={email:a, name:String((e.name&&String(e.name).trim())||emailName(a)).slice(0,80), src:"roster"}; }); });
+  return m; }
+/* Make the roster part of the list match the roster: add / rename roster addresses, remove roster entries no longer on it.
+   Approved requests are never touched. One update. */
+async function syncAccess(list){
+  const want=rosterAccessMap(list||rosterList);
+  const cur=(await fb.ref(ACCESS_PATH()).once("value")).val()||{};
+  const up={}, t=Date.now();
+  Object.keys(want).forEach(k=>{ const c=cur[k]; if(c && c.src!=="roster") return;
+    if(!c || c.email!==want[k].email || c.name!==want[k].name) up[k]=Object.assign({ts:t}, want[k]); });
+  Object.keys(cur).forEach(k=>{ if(cur[k] && cur[k].src==="roster" && !want[k]) up[k]=null; });
+  if(Object.keys(up).length) await fb.ref(ACCESS_PATH()).update(up);
+  return {n:Object.keys(want).length, changed:Object.keys(up).length};
+}
+/* Instructor: keep the list + requests loaded (they change rarely). */
+function accessAdminEnsure(){
+  if(_accAdminOn || !fb || !listenersOn || !isTeacher()) return;
+  _accAdminOn=true;
+  fb.ref(ACCESS_PATH()).on("value", s=>{ accessList=s.val()||{}; teacherRenderSoon(); }, ()=>{});
+  fb.ref(REQ_PATH()).on("value", s=>{ accessReqs=s.val()||{}; teacherRenderSoon(); }, ()=>{});
+}
+const pendingReqs = ()=> Object.keys(accessReqs||{}).filter(k=>accessReqs[k] && !accessReqs[k].status).map(k=>Object.assign({k}, accessReqs[k])).sort((a,b)=>(a.ts||0)-(b.ts||0));
+/* Student side: the rules refused this course → watch my own list entry (let me in the moment I'm approved) and my request. */
+function onAccessDenied(){ accessDenied=true; control=null; controlLoaded=false; accessWatch(); render(); }
+function accessWatch(){
+  if(_accWatch || !authUser || !authUser.email) return;
+  const k=accKey(authUser.email); _accWatch=k;
+  fb.ref(ACCESS_PATH()+"/"+k).on("value", s=>{ if(s && s.exists() && accessDenied && _accWatch===k) accessGranted(); }, ()=>{});
+  fb.ref(REQ_PATH()+"/"+k).on("value", s=>{ myReq=(s&&s.val())||null; myReqLoaded=true; if(accessDenied) render(); }, ()=>{ myReqLoaded=true; if(accessDenied) render(); });
+}
+function accessUnwatch(){ if(!_accWatch) return; try{ fb.ref(ACCESS_PATH()+"/"+_accWatch).off(); fb.ref(REQ_PATH()+"/"+_accWatch).off(); }catch(e){} _accWatch=null; myReq=null; myReqLoaded=false; }
+function accessGranted(){ detachData(); attachData(); toast("You're in — welcome!"); render(); }
+const fmtWhen = t => { try{ return new Date(t).toLocaleString([], {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}); }catch(e){ return ""; } };
+let _reqDraft=null, _reqAgain=false;
+function accessRequestView(){
+  const em=String(authUser.email||""), iiml=/@iiml\.ac\.in$/i.test(em), k=accKey(em), cn=courseName()||ROOM;
+  const c=el("div","card stage"); c.style.cssText="max-width:560px;margin:0 auto;padding:clamp(22px,5vw,40px)";
+  c.append(el("div","eyebrow gold","Access needed"));
+  c.append(Object.assign(el("h2"),{textContent:"This class is open to its students only",style:"font-size:1.45rem;margin:6px 0 8px"}));
+  const lead=el("p","lead"); lead.style.margin="0 0 12px";
+  lead.append(document.createTextNode("You're signed in as "), Object.assign(el("b"),{textContent:em}), document.createTextNode(". That account isn't on the list for “"+cn+"”."));
+  c.append(lead);
+  const hint=el("div","note-box"); hint.style.margin="0 0 14px";
+  hint.textContent = iiml ? "If you're in this class, ask for access below — your instructor approves it in the app."
+    : "Enrolled students get in straight away with their @iiml.ac.in account. If you have one, switch to it. Otherwise ask for access below.";
+  c.append(hint);
+  const sw=el("button","ghost-btn","Use a different Google account"); sw.type="button"; sw.onclick=()=>{ signOutStudent(); };
+  const body=el("div");
+  if(!myReqLoaded){ body.append(Object.assign(el("div","mut"),{textContent:"Checking…"})); }
+  else if(myReq && !myReq.status && !_reqAgain){
+    const ok=el("div","note-box teal");
+    ok.append(Object.assign(el("div"),{innerHTML:"<b>✓ Request sent</b> · "+fmtWhen(myReq.ts)}),
+      Object.assign(el("div","sm"),{textContent:"Your instructor sees it in the app. You'll be let in automatically once they approve — keep this page open or come back later.",style:"margin-top:4px"}));
+    body.append(ok);
+    const w=el("button","linkbtn","Withdraw my request"); w.type="button"; w.style.marginTop="8px";
+    w.onclick=()=>{ fb.ref(REQ_PATH()+"/"+k).remove().then(()=>toast("Request withdrawn"), e=>toast("Couldn't withdraw: "+((e&&e.code)||e))); };
+    body.append(w);
+  } else if(myReq && myReq.status==="declined" && !_reqAgain){
+    body.append(Object.assign(el("div","note-box"),{textContent:"Your instructor declined this request"+(myReq.at?" ("+fmtWhen(myReq.at)+")":"")+". If that's a mistake, talk to them or ask again."}));
+    const a=el("button","btn neutral","Ask again"); a.type="button"; a.style.marginTop="8px"; a.onclick=()=>{ _reqAgain=true; render(); };
+    body.append(a);
+  } else {
+    if(myReq && myReq.status==="approved") body.append(Object.assign(el("div","sm mut"),{textContent:"Your earlier access to this course has ended. Ask again if you still need it.",style:"margin-bottom:8px"}));
+    const d=_reqDraft || (_reqDraft={name:String((authUser.displayName)||emailName(em)).slice(0,80), note:""});
+    const f=el("div","stack"); f.style.gap="8px";
+    const nm=el("input"); nm.id="acc_name"; nm.maxLength=80; nm.placeholder="Your name"; nm.value=d.name; nm.oninput=()=>{ d.name=nm.value; }; nm.style.padding="10px 12px";
+    const nt=el("input"); nt.id="acc_note"; nt.maxLength=120; nt.placeholder="Roll no and section (helps your instructor)"; nt.value=d.note; nt.oninput=()=>{ d.note=nt.value; }; nt.style.padding="10px 12px";
+    const b=el("button","btn wide","Request access"); b.type="button";
+    b.onclick=()=>{ const name=String(d.name||"").trim().slice(0,80), note=String(d.note||"").trim().slice(0,120);
+      if(!name){ toast("Enter your name"); nm.focus(); return; }
+      const doc={email:em, name, ts:Date.now()}; if(note) doc.note=note;
+      b.disabled=true; b.textContent="Sending…";
+      fb.ref(REQ_PATH()+"/"+k).set(doc).then(()=>{ _reqAgain=false; toast("Request sent"); render(); },
+        e=>{ b.disabled=false; b.textContent="Request access"; toast("Couldn't send: "+((e&&e.code)||e)); }); };
+    f.append(Object.assign(el("label","sm"),{textContent:"Name"}), nm, Object.assign(el("label","sm"),{textContent:"Roll no / section (optional)"}), nt, b);
+    body.append(f);
+  }
+  c.append(body);
+  const foot=el("div"); foot.style.cssText="margin-top:16px;padding-top:12px;border-top:1px solid var(--line)"; foot.append(sw);
+  c.append(foot);
+  return c;
+}
+/* Console banner while requests wait. */
+function accessReqBanner(){
+  const n=pendingReqs().length; if(!n) return null;
+  const b=el("div","note-box"); b.style.cssText="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px";
+  b.append(Object.assign(el("span"),{innerHTML:"🙋 <b>"+n+" request"+(n===1?"":"s")+"</b> to join this course"}));
+  const go=el("button","btn","Review requests"); go.type="button"; go.onclick=()=>{ cfgMode=true; render(); setTimeout(()=>{ const x=document.getElementById("whoCanOpen"); if(x) x.scrollIntoView({block:"start"}); },50); };
+  b.append(go); return b;
+}
+async function approveReq(k){
+  const r=accessReqs[k]||{}, e=String(r.email||"").trim().toLowerCase(); if(!e) return;
+  const by=String(authUser&&authUser.email||""), t=Date.now(), up={};
+  up["access/"+k]={email:e, name:String(r.name||emailName(e)).slice(0,80), src:"request", by, ts:t};
+  up["requests/"+k+"/status"]="approved"; up["requests/"+k+"/by"]=by; up["requests/"+k+"/at"]=t;
+  try{ await fb.ref(ROOM).update(up); toast((r.name||e)+" can open the course now"); }catch(err){ toast("Couldn't approve: "+((err&&err.code)||err)); return; }
+  if(!isSandbox()){ try{ await fb.ref("enroll/"+k+"/"+ROOM).set(true); }catch(err){} }   // the bare link routes them here too
+}
+function declineReq(k){ const by=String(authUser&&authUser.email||"");
+  fb.ref(REQ_PATH()+"/"+k).update({status:"declined", by, at:Date.now()}).then(()=>toast("Declined"), e=>toast("Couldn't decline: "+((e&&e.code)||e))); }
+function removeApproved(k){ const a=accessList[k]||{};
+  if(!confirm("Remove "+(a.name||a.email)+"'s access to this course?"+(regOn()?" They can't open it any more.":""))) return;
+  fb.ref(ROOM).update({["access/"+k]:null, ["requests/"+k]:null}).then(()=>toast("Removed"), e=>toast("Couldn't remove: "+((e&&e.code)||e))); }
+function whoCanOpenCard(){
+  const s=el("div","rail-sec"); s.id="whoCanOpen";
+  const on=regOn(), cn=courseName()||ROOM;
+  const want=rosterAccessMap(rosterList), wantN=Object.keys(want).length;
+  const missing=Object.keys(want).filter(k=>!accessList[k]).length;
+  const stale=Object.keys(accessList).filter(k=>accessList[k] && accessList[k].src==="roster" && !want[k]).length;
+  const approved=Object.keys(accessList).filter(k=>accessList[k] && accessList[k].src!=="roster").map(k=>Object.assign({k}, accessList[k]));
+  const pend=pendingReqs(), declined=Object.keys(accessReqs).filter(k=>accessReqs[k] && accessReqs[k].status==="declined");
+  s.append(Object.assign(el("h3"),{textContent:"Who can open this course"+(pend.length?" · 🙋 "+pend.length:"")}));
+  s.append(Object.assign(el("div","sm mut"),{textContent:"Who may open “"+cn+"” at all (see it, play, use My page). Enforced by the database rules. Instructors and guest evaluators always get in. Anyone else who signs in can ask for access, and you approve them here.",style:"margin:-4px 0 8px;line-height:1.45"}));
+  const row=el("div"); row.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+  const offB=el("button", on?"btn neutral":"btn", (on?"":"✓ ")+"Any IIML account"); offB.type="button";
+  offB.onclick=()=>{ if(!on) return; if(!confirm("Let any @iiml.ac.in account open “"+cn+"” again?\n\nThe list still applies on top (approved Gmail accounts keep access).")) return;
+    writeControl({registration:"off"}).then(ok=>{ if(ok) toast("Any IIML account can open the course"); }); };
+  const onB=el("button", on?"btn":"btn neutral", (on?"✓ ":"")+"🔐 Only the class list"); onB.type="button";
+  onB.onclick=async()=>{ if(on) return;
+    if(!rosterList.length && !approved.length){ toast("Load the roster first — with an empty list nobody but instructors could get in."); return; }
+    if(!confirm("Only the class list may open “"+cn+"” from now on?\n\n• "+rosterList.length+" roster students ("+wantN+" addresses) get in as before.\n• "+approved.length+" approved by request.\n• Anyone else who signs in sees “Request access”, and you approve them here.\n\nYou can switch back any time.")) return;
+    onB.disabled=true; onB.textContent="Updating the list…";
+    try{ await syncAccess(rosterList); }catch(e){ onB.disabled=false; toast("Couldn't update the list: "+((e&&e.code)||e)+" — nothing changed"); render(); return; }
+    const ok=await writeControl({registration:"on"}); if(ok) toast("Only the class list can open the course now"); };
+  row.append(offB, onB); s.append(row);
+  s.append(Object.assign(el("div","sm"),{textContent: on ? "Now: only the list below (+ instructors, guest evaluators)." : "Now: any @iiml.ac.in account, plus anyone on the list.", style:"margin-top:8px;font-weight:600"}));
+  const lst=el("div","sm"); lst.style.cssText="margin-top:10px;line-height:1.5";
+  lst.append(document.createTextNode("On the list: "+(wantN-missing)+" roster address"+((wantN-missing)===1?"":"es")+" ("+rosterList.length+" student"+(rosterList.length===1?"":"s")+") · "+approved.length+" approved by request."));
+  s.append(lst);
+  if(missing || stale){ const w=el("div","note-box"); w.style.marginTop="8px";
+    w.textContent="⚠ The list is behind the roster: "+(missing?missing+" roster address"+(missing===1?"":"es")+" not on it":"")+(missing&&stale?", ":"")+(stale?stale+" no longer on the roster":"")+"."+(on&&missing?" Those students can't get in until you update it.":"");
+    s.append(w); }
+  const sy=el("button","ghost-btn","Update the list from the roster"); sy.type="button"; sy.style.marginTop="8px";
+  sy.onclick=()=>{ sy.disabled=true; syncAccess(rosterList).then(r=>{ toast(r.changed?("List updated ("+r.changed+" change"+(r.changed===1?"":"s")+")"):"The list already matches the roster"); }, e=>toast("Couldn't update: "+((e&&e.code)||e))).finally(()=>{ sy.disabled=false; }); };
+  s.append(sy);
+  // pending requests
+  const rq=el("div"); rq.style.cssText="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)";
+  rq.append(Object.assign(el("div","sm"),{innerHTML:"<b>Requests to join</b>"+(pend.length?" ("+pend.length+")":" — none waiting")}));
+  pend.forEach(r=>{ const it=el("div"); it.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--line)";
+    const tx=el("div"); tx.style.cssText="flex:1 1 240px;min-width:0";
+    tx.append(Object.assign(el("b"),{textContent:r.name||r.email}), document.createTextNode(" "), Object.assign(el("span","mono mut sm"),{textContent:r.email}));
+    const meta=[]; if(r.note) meta.push(r.note); meta.push(fmtWhen(r.ts)); if(!/@iiml\.ac\.in$/i.test(String(r.email||""))) meta.push("not an IIML account");
+    const rs=roster[String(r.email||"").toLowerCase()]; if(rs) meta.push("on the roster as "+rs.name);
+    tx.append(Object.assign(el("div","sm mut"),{textContent:meta.join(" · ")}));
+    const ap=el("button","btn","Approve"); ap.type="button"; ap.onclick=()=>{ ap.disabled=true; approveReq(r.k); };
+    const dc=el("button","ghost-btn","Decline"); dc.type="button"; dc.onclick=()=>declineReq(r.k);
+    it.append(tx, ap, dc); rq.append(it); });
+  s.append(rq);
+  if(approved.length){ const ad=el("div"); ad.style.cssText="margin-top:12px";
+    ad.append(Object.assign(el("div","sm"),{innerHTML:"<b>Approved by request</b> ("+approved.length+")"}));
+    approved.sort((a,b)=>String(a.name||a.email).localeCompare(String(b.name||b.email))).forEach(a=>{ const r=el("div","sm"); r.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:3px 0";
+      r.append(Object.assign(el("b"),{textContent:a.name||a.email}), Object.assign(el("span","mono mut"),{textContent:a.email}), Object.assign(el("span","mut"),{textContent:a.ts?"· "+fmtWhen(a.ts):""}));
+      const x=el("button","linkbtn","Remove"); x.type="button"; x.onclick=()=>removeApproved(a.k); r.append(x); ad.append(r); });
+    ad.append(Object.assign(el("div","sm mut"),{textContent:"They join as guests (not matched to a roster name). To count them as enrolled, add them to the roster.",style:"margin-top:4px"}));
+    s.append(ad); }
+  if(declined.length){ const dl=el("div","sm mut"); dl.style.marginTop="10px";
+    dl.append(document.createTextNode(declined.length+" declined. "));
+    const cl=el("button","linkbtn","Clear them"); cl.type="button";
+    cl.onclick=()=>{ const up={}; declined.forEach(k=>up[k]=null); fb.ref(REQ_PATH()).update(up).then(()=>toast("Cleared"), e=>toast("Couldn't clear: "+((e&&e.code)||e))); };
+    dl.append(cl); s.append(dl); }
   return s;
 }
 /* The "Student page" config card (what appears on students' My page) — lives on the Course config
