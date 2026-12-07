@@ -257,6 +257,43 @@ svg{display:block; width:100%; height:auto; overflow:visible}
   .c2-tab{flex:none} .c2-nav .linkbtn{display:none}
   .btn.c2-primary{width:100%}
 }
+/* Course materials + announcements (new console step 3) — students' cards, the Class-tab bar, the instructor forms. */
+.news-list{display:flex;flex-direction:column;gap:10px}
+.news-item{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px;background:var(--surface)}
+.news-item.pin{border-color:var(--gold);background:var(--gold-wash)}
+.news-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.news-title{font-size:1.02rem;color:var(--ink)}
+.news-tag{font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2)}
+.news-tag.new{background:var(--accent-wash);color:var(--accent-ink)}
+.news-body,.ann-proj-body{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;color:var(--ink);line-height:1.5}
+.news-body a,.ann-proj-body a{color:var(--accent-ink);text-decoration:underline}
+.news-more{margin-top:10px} .news-more>summary{cursor:pointer;color:var(--muted);font-weight:600} .news-more .news-item{margin-top:8px}
+.news-dot{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font-size:.7rem;line-height:18px;text-align:center}
+.ann-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:var(--radius);border:1px solid var(--gold);background:var(--gold-wash);box-shadow:var(--shadow)}
+.ann-bar-t{flex:1 1 220px;color:var(--ink);overflow-wrap:anywhere}
+.ann-bar.open{flex-direction:column;align-items:stretch}
+.ann-bar.open .btn{align-self:flex-start}
+.mat-group{margin-top:12px}
+.mat-gh{font-weight:700;color:var(--ink-2);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+.mat-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.mat-t{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.mat-t a{color:var(--accent-ink);font-weight:600}
+.mat-open{white-space:nowrap;text-decoration:none}
+.mat-tools{display:flex;gap:6px;flex-wrap:wrap}
+.sm.good{color:var(--good)}
+.news-form{display:flex;flex-direction:column;gap:6px}
+.news-form input[type=text],.news-form input[type=url],.news-form textarea,.news-form select,.news-mail textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink)}
+.news-lab{font-size:.78rem;font-weight:700;color:var(--ink-2);margin-top:4px}
+.news-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:6px}
+.news-chips{display:flex;gap:6px;flex-wrap:wrap}
+.news-check{display:flex;align-items:center;gap:4px;font-size:.88rem;color:var(--ink-2);padding-bottom:6px}
+.news-item.adm{margin-top:8px}
+.news-mail{margin-top:10px;padding:10px;border-radius:var(--radius-sm);background:var(--surface-2);display:flex;flex-direction:column;gap:8px}
+.news-mail a.btn,.news-mail a.ghost-btn{text-decoration:none}
+.ann-proj{max-width:1100px;margin:6vh auto;padding:clamp(24px,5vw,60px);background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow-lg)}
+.ann-proj h1{font-family:Fraunces,serif;font-size:clamp(2rem,5vw,3.6rem);margin:10px 0 18px;color:var(--ink)}
+.ann-proj-body{font-size:clamp(1.2rem,2.4vw,1.9rem)}
+.ann-proj .ghost-btn{margin-top:28px}
 .c2-details{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow)}
 .c2-details>summary{cursor:pointer;font-weight:700;color:var(--ink-2);padding:4px 0}
 .c2-details[open]>summary{margin-bottom:10px}
@@ -633,7 +670,7 @@ textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
    app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
    Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
 (function(){
-  const V="2026-12-07.001", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  const V="2026-12-07.002", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
   apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
   authDomain:        "game-theory-live.firebaseapp.com",
   databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
