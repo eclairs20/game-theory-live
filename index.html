@@ -295,6 +295,21 @@ svg{display:block; width:100%; height:auto; overflow:visible}
 .ann-proj-body{font-size:clamp(1.2rem,2.4vw,1.9rem)}
 .ann-proj .ghost-btn{margin-top:28px}
 .done-band{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--good-wash);color:var(--ink-2);border:1px solid color-mix(in srgb,var(--good) 40%,var(--line));border-radius:var(--radius-sm);padding:10px 14px;font-size:.92rem}
+/* roster + schedule tables and their edit form (35-roster-schedule-editor.js) */
+.ed-ov{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px}
+.ed-box{max-width:560px;width:100%;max-height:calc(100dvh - 28px);overflow:auto;padding:20px;background:var(--surface);box-shadow:var(--shadow-lg)} .ed-box h3{margin:0 0 12px;font-size:1.3rem}
+.ed-body{display:grid;grid-template-columns:1fr 1fr;gap:12px} .ed-body .wide{grid-column:1/-1} .ed-f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ed-err{color:var(--bad);font-weight:600;margin-top:10px} .ed-err:empty{display:none} .ed-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px} .linkbtn.ed-del{margin-left:auto;color:var(--bad)}
+.ed-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center} .ed-undo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ed-paste summary{cursor:pointer;font-weight:600;padding:8px 0}
+.ros-list{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:var(--radius-sm)} .ros-none{padding:14px}
+.ros-row,.sch-row{display:grid;gap:4px 12px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--line);padding:9px 12px} button.ros-row,button.sch-row{cursor:pointer}
+.ros-row[hidden]{display:none} .ros-row:hover,button.sch-row:hover{background:var(--surface-2)} .ros-row:focus-visible,button.sch-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ros-row{grid-template-columns:minmax(0,1.2fr) 28px minmax(0,1.3fr) 68px 34px} .ros-n,.ros-m{display:flex;flex-direction:column;min-width:0} .ros-m span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ros-s{text-align:center;font-weight:700} .ros-t{font-size:.78rem;font-weight:700} .ros-t.audit{color:var(--gold)} .ros-t.drop{color:var(--bad)} .ros-e{color:var(--accent-ink);font-size:.82rem;font-weight:600;text-align:right}
+.sch-list{border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden} .sch-row{grid-template-columns:minmax(74px,1.1fr) repeat(var(--n),minmax(0,1fr)) minmax(44px,.7fr) 34px} .sch-h{font-size:.78rem;font-weight:700;color:var(--muted);background:var(--surface-2)}
+.sch-row.past{color:var(--ink-2)} .sch-row.today{background:var(--accent-wash)} .sch-r{color:var(--good);font-weight:700} .ros-list>:nth-last-child(2),.sch-list>:last-child{border-bottom:0}
+@media (max-width:640px){ .ros-row{grid-template-columns:minmax(0,1fr) auto auto} .ros-m{grid-column:1/-1;grid-row:2} .ros-t:empty{display:none} .ros-row .ros-e{display:none} .sch-row{padding:9px 8px;gap:4px 6px;grid-template-columns:52px repeat(var(--n),minmax(0,1fr)) 50px} .sch-h{font-size:.74rem} .sch-row>:last-child{display:none} .ed-body{grid-template-columns:1fr 1fr;gap:10px} .ed-box{padding:16px} .ed-body .input{font-size:16px} }
 .gr-in{width:72px;border:1px solid transparent;background:transparent;color:var(--ink);font-family:"IBM Plex Mono",monospace;font-size:.95rem;text-align:center;padding:8px 4px;border-radius:6px}
 .gr-in:hover:not([disabled]){border-color:var(--line)} .gr-in:focus{outline:none;border-color:var(--accent);background:var(--accent-wash)} .gr-in.bad{border-color:var(--bad);background:var(--bad-wash)}
 .gr-grid td.gr-num{text-align:center;padding:6px 10px;white-space:nowrap}
@@ -676,7 +691,7 @@ textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
    app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
    Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
 (function(){
-  const V="2026-12-23.001", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  const V="2026-12-23.002", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
   apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
   authDomain:        "game-theory-live.firebaseapp.com",
   databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
