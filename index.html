@@ -317,6 +317,9 @@ svg{display:block; width:100%; height:auto; overflow:visible}
 .gr-dist td,.gr-dist th{padding:7px 8px}
 .gr-sh{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;width:100%;text-align:inherit} .gr-sh:hover{color:var(--accent-ink)} .gr-sh.on{color:var(--accent-ink);font-weight:700}
 .gr-nm{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis} .gr-nm:hover{color:var(--accent-ink);text-decoration:underline}
+.gr-nt{margin-left:5px;font-size:.8em} .gr-nm[data-note]{background:var(--gold-wash);border-radius:4px;box-shadow:0 0 0 3px var(--gold-wash)}
+.gr-tip{position:fixed;z-index:70;max-width:min(360px,calc(100vw - 16px));padding:9px 12px;border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);border:1px solid var(--gold);box-shadow:0 8px 24px rgba(0,0,0,.22);font-size:.88rem;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
+.gp-note{display:block;margin:0 0 14px} .gp-note textarea{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px 10px;font:inherit;font-size:.92rem;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:var(--radius-sm);resize:vertical}
 /* one student's games (37-grade-student.js) */
 .gp-ov{z-index:62} .gp-box{max-width:900px} .gp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap} .gp-box .gp-head h3{margin:0} .gp-nav{display:flex;align-items:center;gap:8px;margin-left:auto}
 .gp-marks{display:flex;flex-wrap:wrap;gap:10px 18px;margin:14px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2)} .gp-m>div{display:flex;gap:5px;align-items:center;margin-top:3px} .gp-m .gr-in{border-color:var(--line-2);background:var(--surface);width:78px;padding:5px} .gp-m .gd-b.on{background:var(--gold-wash);border-color:var(--gold);font-weight:700} .gp-tot{display:flex;flex-direction:column;margin-left:auto;text-align:right} .gp-tot b{font-size:1.2rem;font-variant-numeric:tabular-nums}
@@ -710,7 +713,7 @@ textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
    app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
    Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
 (function(){
-  const V="2026-12-23.004", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  const V="2026-12-23.005", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
   apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
   authDomain:        "game-theory-live.firebaseapp.com",
   databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
