@@ -315,6 +315,13 @@ svg{display:block; width:100%; height:auto; overflow:visible}
 .gr-grid td.gr-num{text-align:center;padding:6px 10px;white-space:nowrap}
 .gr-cuts{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:8px} .gr-cuts label{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:2px 4px 2px 12px;font-weight:700} .gr-cuts .gr-in{font-weight:600}
 .gr-dist td,.gr-dist th{padding:7px 8px}
+.gr-sh{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;width:100%;text-align:inherit} .gr-sh:hover{color:var(--accent-ink)} .gr-sh.on{color:var(--accent-ink);font-weight:700}
+.gr-nm{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis} .gr-nm:hover{color:var(--accent-ink);text-decoration:underline}
+/* one student's games (37-grade-student.js) */
+.gp-ov{z-index:62} .gp-box{max-width:900px} .gp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap} .gp-box .gp-head h3{margin:0} .gp-nav{display:flex;align-items:center;gap:8px;margin-left:auto}
+.gp-marks{display:flex;flex-wrap:wrap;gap:10px 18px;margin:14px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2)} .gp-m>div{display:flex;gap:5px;align-items:center;margin-top:3px} .gp-m .gr-in{border-color:var(--line-2);background:var(--surface);width:78px;padding:5px} .gp-m .gd-b.on{background:var(--gold-wash);border-color:var(--gold);font-weight:700} .gp-tot{display:flex;flex-direction:column;margin-left:auto;text-align:right} .gp-tot b{font-size:1.2rem;font-variant-numeric:tabular-nums}
+.gp-box .gp-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px} .gp-box .gp-ts{max-height:none;overflow:visible} .gp-t{width:100%;border-collapse:collapse;font-size:.88rem} .gp-t th{text-align:left;color:var(--muted);font-size:.76rem;padding:6px 8px;border-bottom:1px solid var(--line-2)} .gp-t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.35} .gp-st{white-space:nowrap;font-weight:600} .gp-st.good{color:var(--good)} .gp-st.bad{color:var(--bad)} .gp-st.gold{color:var(--gold)} .gp-role{display:table;margin-top:4px;font-size:.74rem}
+@media (max-width:640px){ .gp-box .gp-stats{grid-template-columns:1fr} .gp-t tr:first-child{display:none} .gp-t tr{display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--line)} .gp-t td{border:0;padding:4px 6px} .gp-t td:nth-child(n+3){grid-column:1/-1} .gp-t td:empty{display:none} }
 /* Grades tab (36-grade-desk.js) and the full-screen sheet */
 .gd{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)} .gd-side{order:-1} .gd h3{margin:0} .gd-list{--c:1fr;overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:var(--radius-sm);margin-top:8px;position:relative;font-size:.86rem}
 .gd-r{display:grid;grid-template-columns:var(--c);gap:0 8px;align-items:center;padding:3px 10px;min-width:max-content;font-variant-numeric:tabular-nums} .gd-r>*{text-align:center} .gd-r>.gd-n{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px} .gd-n i{font-style:normal;color:var(--muted);font-size:.74rem;margin-left:7px} .gd-r.alt{background:var(--surface-2)} .gd-r.dim{opacity:.38}
@@ -703,7 +710,7 @@ textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
    app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
    Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
 (function(){
-  const V="2026-12-23.003", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  const V="2026-12-23.004", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
   apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
   authDomain:        "game-theory-live.firebaseapp.com",
   databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
