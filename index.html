@@ -294,6 +294,12 @@ svg{display:block; width:100%; height:auto; overflow:visible}
 .ann-proj h1{font-family:Fraunces,serif;font-size:clamp(2rem,5vw,3.6rem);margin:10px 0 18px;color:var(--ink)}
 .ann-proj-body{font-size:clamp(1.2rem,2.4vw,1.9rem)}
 .ann-proj .ghost-btn{margin-top:28px}
+.done-band{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--good-wash);color:var(--ink-2);border:1px solid color-mix(in srgb,var(--good) 40%,var(--line));border-radius:var(--radius-sm);padding:10px 14px;font-size:.92rem}
+.gr-in{width:72px;border:1px solid transparent;background:transparent;color:var(--ink);font-family:"IBM Plex Mono",monospace;font-size:.95rem;text-align:center;padding:8px 4px;border-radius:6px}
+.gr-in:hover:not([disabled]){border-color:var(--line)} .gr-in:focus{outline:none;border-color:var(--accent);background:var(--accent-wash)} .gr-in.bad{border-color:var(--bad);background:var(--bad-wash)}
+.gr-grid td.gr-num{text-align:center;padding:6px 10px;white-space:nowrap}
+.gr-cuts{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:8px} .gr-cuts label{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:2px 4px 2px 12px;font-weight:700} .gr-cuts .gr-in{font-weight:600}
+.gr-dist td,.gr-dist th,.gr-rank td,.gr-rank th{padding:7px 8px} .gr-rank tr.brk td{border-top:2px solid var(--gold)}
 .c2-details{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow)}
 .c2-details>summary{cursor:pointer;font-weight:700;color:var(--ink-2);padding:4px 0}
 .c2-details[open]>summary{margin-bottom:10px}
@@ -670,7 +676,7 @@ textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
    app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
    Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
 (function(){
-  const V="2026-12-07.004", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  const V="2026-12-23.001", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
   apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
   authDomain:        "game-theory-live.firebaseapp.com",
   databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
