@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Theory Live</title>
+<meta name="description" content="A live classroom instrument for game-theory exercises.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://securetoken.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --bg:#EDF1F6; --surface:#FFFFFF; --surface-2:#F5F8FC; --raised:#FFFFFF;
+  --ink:#17222F; --ink-2:#39485A; --muted:#66788C; --faint:#93A3B5;
+  --line:#D9E1EB; --line-2:#E7EDF4;
+  --accent:#0E7A6E; --accent-ink:#0B5B52; --accent-wash:#E1F1EE;
+  --review:#4F46E5; --review-wash:#ECEDFD;
+  --gold:#A8710F; --gold-wash:#F6ECD8;
+  --good:#2C7A54; --good-wash:#E2F0E7;
+  --bad:#BB4632; --bad-wash:#F6E4DF;
+  --warn:#B67A12;
+  --shadow:0 1px 2px rgba(20,35,55,.06),0 6px 20px rgba(20,35,55,.07);
+  --shadow-lg:0 2px 6px rgba(20,35,55,.08),0 18px 46px rgba(20,35,55,.13);
+  --radius:14px; --radius-sm:9px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0C131C; --surface:#131E2A; --surface-2:#182634; --raised:#1B2836;
+    --ink:#E9EFF6; --ink-2:#B9C7D6; --muted:#8598AB; --faint:#5E7085;
+    --line:#26333F; --line-2:#213040;
+    --accent:#3BB9A9; --accent-ink:#8FE0D4; --accent-wash:#123029; --review:#9097F7; --review-wash:#1D1F3D;
+    --gold:#D6A548; --gold-wash:#2E2415;
+    --good:#4FB483; --good-wash:#16301F; --bad:#DE7A66; --bad-wash:#331A15; --warn:#D8A23E;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.4);
+    --shadow-lg:0 2px 8px rgba(0,0,0,.5),0 22px 50px rgba(0,0,0,.55);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0C131C; --surface:#131E2A; --surface-2:#182634; --raised:#1B2836;
+  --ink:#E9EFF6; --ink-2:#B9C7D6; --muted:#8598AB; --faint:#5E7085;
+  --line:#26333F; --line-2:#213040;
+  --accent:#3BB9A9; --accent-ink:#8FE0D4; --accent-wash:#123029; --review:#9097F7; --review-wash:#1D1F3D;
+  --gold:#D6A548; --gold-wash:#2E2415;
+  --good:#4FB483; --good-wash:#16301F; --bad:#DE7A66; --bad-wash:#331A15; --warn:#D8A23E;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.4);
+  --shadow-lg:0 2px 8px rgba(0,0,0,.5),0 22px 50px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  font-size:16px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+img{max-width:100%}
+h1,h2,h3{font-family:"Fraunces",Georgia,serif; font-weight:600; text-wrap:balance; margin:0; letter-spacing:-.01em; color:var(--ink)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums}
+button{font-family:inherit; cursor:pointer}
+input,select{font-family:inherit; font-size:1rem}
+a{color:var(--accent-ink)}
+code{font-family:"IBM Plex Mono",monospace; background:var(--surface-2); padding:1px 5px; border-radius:5px; font-size:.85em; border:1px solid var(--line)}
+
+.shell{max-width:1120px; margin:0 auto; padding:20px clamp(14px,3vw,30px) 72px}
+/* Two explicit rows. Row 1: brand (left) + phase pill, Log out, theme (right). Row 2: the course
+   picker (left) + Roll Call, Course config, role toggle (right). Each row's actions wrap and
+   stay right-aligned, so nothing overflows. */
+.topbar{display:flex; flex-direction:column; gap:10px; padding:14px 4px 20px}
+.tb-row{display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap}
+.tb-actions{display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-left:auto}
+/* Row 2 hides itself when it has nothing to show (student with no course picker + only the role
+   toggle still needs to render, so keep it; it simply holds the role button). */
+.tb-sub .course-sel[hidden]{display:none}
+.course-sel{font:inherit; font-size:.85rem; font-weight:600; color:var(--ink-2); background:var(--surface-2);
+  border:1px solid var(--line); border-radius:var(--radius-sm); padding:7px 10px; max-width:min(46vw,220px)}
+.brand{display:flex; align-items:center; gap:12px; margin-right:auto}
+.brand .glyph{width:38px;height:38px;border-radius:10px;background:
+  radial-gradient(circle at 30% 28%,var(--accent) 0 42%,transparent 44%),
+  radial-gradient(circle at 72% 74%,var(--gold) 0 34%,transparent 36%),
+  var(--surface); border:1px solid var(--line); box-shadow:var(--shadow); flex:none}
+.brand h1{font-size:1.32rem}
+.brand .sub{font-size:.72rem; letter-spacing:.13em; text-transform:uppercase; color:var(--muted); font-weight:600}
+.brand-course{white-space:nowrap}
+@media (max-width:480px){ .brand-course{display:block} }
+.pill{display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; font-size:.78rem; font-weight:600; border:1px solid var(--line); background:var(--surface); color:var(--ink-2); white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.pill.live{color:var(--good); border-color:color-mix(in srgb,var(--good) 40%,var(--line))}
+.pill.live .dot{background:var(--good); box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 60%,transparent); animation:pulse 2s infinite}
+.pill.wait{color:var(--warn)}
+.pill.reveal{color:var(--gold); border-color:color-mix(in srgb,var(--gold) 40%,var(--line))}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--good) 55%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+
+.ghost-btn{background:var(--surface); border:1px solid var(--line); color:var(--ink-2); padding:8px 14px; border-radius:var(--radius-sm); font-weight:600; font-size:.85rem; transition:.15s}
+.ghost-btn:hover{border-color:var(--accent); color:var(--accent-ink)}
+
+.card{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow)}
+.stage{padding:clamp(20px,3.4vw,40px)}
+.eyebrow{font-size:.74rem; letter-spacing:.14em; text-transform:uppercase; color:var(--accent-ink); font-weight:600}
+.eyebrow.gold{color:var(--gold)}
+.lead{color:var(--ink-2); font-size:1.02rem; max-width:60ch}
+
+.field{display:flex; flex-direction:column; gap:6px}
+.field label{font-size:.8rem; font-weight:600; color:var(--muted); letter-spacing:.02em}
+.input{width:100%; padding:11px 13px; border-radius:var(--radius-sm); border:1px solid var(--line); background:var(--surface-2); color:var(--ink); transition:.15s}
+.input:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-wash)}
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 20px; border-radius:var(--radius-sm); border:1px solid transparent; background:var(--accent); color:#fff; font-weight:600; font-size:.95rem; transition:.15s; box-shadow:var(--shadow)}
+.btn:hover{filter:brightness(1.05)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.5; cursor:not-allowed; filter:none}
+.btn.gold{background:var(--gold)}
+.btn.neutral{background:var(--surface); color:var(--ink); border-color:var(--line)}
+.btn.neutral:hover{border-color:var(--accent)}
+.btn.danger{background:var(--surface); color:var(--bad); border-color:var(--bad); box-shadow:none}
+.btn.danger:hover{background:var(--bad); color:#fff}
+.sandbox-bar{background:var(--gold); color:#1c1500; font-weight:700; font-size:.82rem; text-align:center; padding:8px 12px; border-radius:var(--radius-sm); margin:0 0 14px; letter-spacing:.01em}
+.ghost-btn.hold-on{border-color:var(--gold); color:var(--gold); background:var(--gold-wash); font-weight:700}
+.btn.big{padding:15px 26px; font-size:1.05rem}
+.btn.wide{width:100%}
+
+.choices{display:grid; gap:14px}
+.choice{position:relative; text-align:left; padding:18px 18px 16px; border-radius:var(--radius); border:1.5px solid var(--line); background:var(--surface-2); transition:.16s; display:flex; flex-direction:column; gap:5px}
+.choice:hover{border-color:var(--accent); transform:translateY(-1px)}
+.choice.sel{border-color:var(--accent); background:var(--accent-wash); box-shadow:0 0 0 3px var(--accent-wash)}
+.choice.sel.coop{border-color:var(--good); background:var(--good-wash); box-shadow:0 0 0 3px var(--good-wash)}
+.choice.sel.defect{border-color:var(--bad); background:var(--bad-wash); box-shadow:0 0 0 3px var(--bad-wash)}
+.choice .ttl{font-weight:700; font-size:1.06rem; color:var(--ink)}
+.choice .desc{font-size:.86rem; color:var(--muted)}
+.choice .tag{position:absolute; top:14px; right:14px; font-size:.68rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1px; background:var(--line-2); border-radius:var(--radius); overflow:hidden; border:1px solid var(--line)}
+.stat{background:var(--surface); padding:16px 18px; display:flex; flex-direction:column; gap:3px}
+.stat .k{font-size:.74rem; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); font-weight:600}
+.stat .v{font-size:1.7rem; font-weight:600; font-family:"Fraunces",serif; letter-spacing:-.02em; line-height:1.05}
+.stat .v.mono{font-family:"IBM Plex Mono",monospace; font-size:1.5rem}
+.stat .note{font-size:.76rem; color:var(--faint)}
+.stat.hl .v{color:var(--gold)}
+.stat.good .v{color:var(--good)} .stat.bad .v{color:var(--bad)}
+
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+.grid-analysis{display:grid; grid-template-columns:1.15fr .85fr; gap:20px; align-items:start}
+.grid-even{display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start}
+@media(max-width:800px){.grid2,.grid-analysis,.grid-even{grid-template-columns:1fr}}
+
+.chart-card{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius); padding:18px}
+.chart-card h3{font-size:1rem; margin-bottom:4px}
+.chart-card .cap{font-size:.8rem; color:var(--muted); margin-bottom:12px}
+/* Manual roll-call list (instructor) + student attendance chips */
+/* Responsive multi-column grid so the tick list fills the full page width (one column on a phone,
+   up to three on a wide projector) instead of a single narrow stripe. */
+.roll-list{display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:6px 10px; align-content:start; max-height:62vh; overflow:auto}
+.roll-row{display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:11px 14px; border:1px solid var(--line); border-radius:12px; background:var(--surface); cursor:pointer; font:inherit}
+.roll-row.here{border-color:var(--good); background:color-mix(in srgb, var(--good) 10%, var(--surface))}
+.roll-tick{display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; min-width:26px; border-radius:50%; border:2px solid var(--line); color:#fff; font-weight:700; font-size:.9rem; background:transparent}
+.roll-row.here .roll-tick{background:var(--good); border-color:var(--good)}
+.roll-name{flex:1; font-weight:600; color:var(--ink)}
+.roll-meta{font-family:"IBM Plex Mono",monospace; font-size:.76rem; color:var(--muted); white-space:nowrap}
+.att-pill{display:inline-block; padding:2px 10px; border-radius:999px; font-size:.78rem; font-weight:700}
+.att-pill.here{background:color-mix(in srgb, var(--good) 16%, transparent); color:var(--good)}
+.att-pill.away{background:color-mix(in srgb, var(--bad) 14%, transparent); color:var(--bad)}
+/* per-student present/absent history string (PPPAPPP) shown in the single-session list */
+.roll-hist{font-family:"IBM Plex Mono",monospace; font-size:.78rem; letter-spacing:1.5px; white-space:nowrap; margin-left:2px}
+.roll-hist .ph{color:var(--good); font-weight:700}
+.roll-hist .pa{color:var(--bad); font-weight:700}
+/* all-sessions attendance grid (Excel-like): sticky header row + sticky name column */
+.att-gridwrap{overflow:auto; max-height:64vh; border:1px solid var(--line); border-radius:12px; -webkit-overflow-scrolling:touch}
+.att-grid{border-collapse:separate; border-spacing:0; font-size:.8rem}
+.att-grid th,.att-grid td{border-bottom:1px solid var(--line); border-right:1px solid var(--line)}
+.att-grid thead th{position:sticky; top:0; z-index:3; background:var(--surface-2); padding:7px 9px; text-align:center; white-space:nowrap; color:var(--ink)}
+.att-grid th.sess{cursor:pointer} .att-grid th.sess:hover{background:var(--accent-wash)}
+.att-grid .shd{font-size:.64rem; color:var(--muted); font-weight:500; display:block; margin-top:1px}
+.att-grid .nmcol{position:sticky; left:0; z-index:2; background:var(--surface); text-align:left; padding:8px 12px; min-width:170px; max-width:280px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.att-grid thead .nmcol{z-index:4; background:var(--surface-2)}
+.att-grid td.gcell{text-align:center; padding:0}
+.gc{display:block; width:100%; min-width:46px; min-height:36px; border:0; background:transparent; cursor:pointer; font-weight:700; font-family:"IBM Plex Mono",monospace; font-size:.85rem; color:var(--muted)}
+.gc.on{background:color-mix(in srgb, var(--good) 15%, transparent); color:var(--good)}
+.gc.played{color:var(--muted); font-size:1.3rem; line-height:1; opacity:.6}   /* faint "played a game" dot */
+.gc:hover{outline:2px solid var(--accent); outline-offset:-2px}
+/* faint "played" marker in the single-session list — informational, never a tick */
+.roll-played{font-size:.68rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); opacity:.75; border:1px solid var(--line); border-radius:999px; padding:1px 7px; white-space:nowrap}
+.att-grid .nmcol .aud{font-weight:500; color:var(--muted); font-size:.72rem}
+.att-grid .nmcol .gid{font-family:"IBM Plex Mono",monospace; font-weight:500; color:var(--muted); font-size:.72rem; margin-left:7px}
+/* Course config page — the moved setup cards stacked full-width, one below the other. */
+.cfg-grid{display:flex; flex-direction:column; gap:16px; margin-top:16px}
+svg{display:block; width:100%; height:auto; overflow:visible}
+
+.note-box{border-left:3px solid var(--gold); background:var(--gold-wash); padding:12px 16px; border-radius:0 var(--radius-sm) var(--radius-sm) 0; font-size:.9rem; color:var(--ink-2)}
+.note-box.teal{border-color:var(--accent); background:var(--accent-wash)}
+.note-box b{color:var(--ink)}
+
+.matrix{border-collapse:separate; border-spacing:0; width:100%; font-size:.9rem}
+.matrix td,.matrix th{border:1px solid var(--line); padding:12px 10px; text-align:center}
+.matrix th{background:var(--surface-2); color:var(--muted); font-weight:600; font-size:.78rem; letter-spacing:.03em}
+.matrix .cell{font-family:"IBM Plex Mono",monospace; font-weight:500}
+.matrix .nash{background:var(--bad-wash)} .matrix .pareto{background:var(--good-wash)}
+.matrix .played{outline:2px solid var(--accent); outline-offset:-2px}
+
+/* The console is a single full-width column: a full-width exercise picker (TOP), then the live
+   main panel (Parameters stacks at its top when a game is chosen). No side rail. */
+/* New instructor console (32-console2.js) */
+.c2-try{margin-left:auto}
+.c2{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start;max-width:1280px;margin:0 auto}
+.c2>*{min-width:0}
+.c2-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow)}
+.c2-course{text-align:left;background:none;border:none;border-bottom:1px solid var(--line);padding:4px 6px 10px;margin-bottom:6px;cursor:pointer;color:var(--ink)}
+.c2-cname{font-weight:700;font-size:.98rem;color:var(--ink)}
+.c2-tab{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:none;border-radius:var(--radius-sm);padding:9px 10px;font:inherit;font-weight:600;font-size:.9rem;color:var(--ink-2);cursor:pointer}
+.c2-tab:hover{background:var(--surface-2)}
+.c2-tab.on{background:var(--accent-wash);color:var(--accent-ink)}
+.c2-ic{width:22px;text-align:center}
+.c2-badge{margin-left:auto;background:var(--gold);color:#fff;border-radius:999px;font-size:.7rem;padding:1px 7px}
+.c2-head h2{font-size:1.4rem;margin:0}
+.c2-sess{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;box-shadow:var(--shadow)}
+.c2-sess-t{font-family:var(--display,inherit);font-weight:700;font-size:1.15rem;color:var(--ink)}
+.c2-secs{display:flex;gap:6px;flex-wrap:wrap}
+.ghost-btn.c2-on{border-color:var(--accent);color:var(--accent-ink);background:var(--accent-wash)}
+.c2-check{border-radius:var(--radius-sm);padding:10px 14px;font-size:.9rem}
+.c2-check.ok{background:var(--good-wash);color:var(--good);font-weight:600}
+.c2-check.bad{background:var(--gold-wash);border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));display:flex;flex-direction:column;gap:8px}
+.c2-check-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 0}
+.c2-today{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.c2-now{background:var(--surface);border:2px solid var(--accent);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.c2-now-t{font-size:1.35rem;margin:4px 0 12px;color:var(--ink)}
+.c2-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.c2-tile{background:var(--surface-2);border-radius:var(--radius-sm);padding:8px 10px}
+.c2-tile.good .c2-tv{color:var(--good)} .c2-tile.gold .c2-tv{color:var(--gold)} .c2-tile.warn .c2-tv{color:var(--warn,var(--gold))}
+.c2-tv{font-weight:700;font-size:1.15rem;color:var(--ink);font-family:var(--mono,inherit)}
+.c2-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn.c2-primary{font-size:1.05rem;padding:14px 24px;min-width:220px}
+.c2-more{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.c2-settings{margin-top:14px} .c2-settings summary{cursor:pointer;font-weight:600;color:var(--ink-2);font-size:.9rem}
+.c2-plan{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.c2-plan-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.c2-plan-sel{font:inherit;font-size:.8rem;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:150px}
+.c2-items{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:4px}
+.c2-item{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:8px;font-size:.88rem;color:var(--ink-2);flex-wrap:wrap}
+.c2-item.now{background:var(--accent-wash);color:var(--accent-ink);font-weight:700}
+.c2-item.done{color:var(--muted)} .c2-item.done .c2-mark{color:var(--good)}
+.c2-mark{width:16px;text-align:center;flex:none}
+.c2-il{flex:1 1 120px;min-width:0}
+.c2-tools{display:flex;gap:3px;flex-wrap:wrap}
+.c2-mini{border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);border-radius:6px;font-size:.72rem;padding:2px 6px;cursor:pointer;font-weight:600}
+.c2-add{width:100%;margin-top:4px}
+.c2-picker{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.c2-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}
+.c2-plan .c2-pick-grid{grid-template-columns:1fr}
+.c2-pick{text-align:left;border:1px solid var(--line);background:var(--surface-2);border-radius:var(--radius-sm);padding:8px 10px;cursor:pointer;color:var(--ink)}
+.c2-pick:hover{border-color:var(--accent)} .c2-pick .n{font-weight:600;font-size:.86rem} .c2-pick .d{font-size:.72rem;color:var(--muted)}
+.c2-courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.c2-ccard{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;cursor:pointer;box-shadow:var(--shadow)}
+.c2-ccard.on{border:2px solid var(--accent)} .c2-ccard.practice{background:var(--gold-wash)}
+@media(max-width:900px){
+  .c2{grid-template-columns:minmax(0,1fr)} .c2-today{grid-template-columns:minmax(0,1fr)} .c2-today>*{min-width:0}
+  .c2-nav{position:static;flex-direction:row;overflow-x:auto;padding:8px;align-items:center}
+  .c2-course{border-bottom:none;border-right:1px solid var(--line);margin:0 6px 0 0;padding:4px 10px 4px 4px;flex:none}
+  .c2-tab{flex:none} .c2-nav .linkbtn{display:none}
+  .btn.c2-primary{width:100%}
+}
+/* Course materials + announcements (new console step 3) — students' cards, the Class-tab bar, the instructor forms. */
+.news-list{display:flex;flex-direction:column;gap:10px}
+.news-item{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px;background:var(--surface)}
+.news-item.pin{border-color:var(--gold);background:var(--gold-wash)}
+.news-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.news-title{font-size:1.02rem;color:var(--ink)}
+.news-tag{font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-2)}
+.news-tag.new{background:var(--accent-wash);color:var(--accent-ink)}
+.news-body,.ann-proj-body{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;color:var(--ink);line-height:1.5}
+.news-body a,.ann-proj-body a{color:var(--accent-ink);text-decoration:underline}
+.news-more{margin-top:10px} .news-more>summary{cursor:pointer;color:var(--muted);font-weight:600} .news-more .news-item{margin-top:8px}
+.news-dot{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font-size:.7rem;line-height:18px;text-align:center}
+.ann-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:var(--radius);border:1px solid var(--gold);background:var(--gold-wash);box-shadow:var(--shadow)}
+.ann-bar-t{flex:1 1 220px;color:var(--ink);overflow-wrap:anywhere}
+.ann-bar.open{flex-direction:column;align-items:stretch}
+.ann-bar.open .btn{align-self:flex-start}
+.mat-group{margin-top:12px}
+.mat-gh{font-weight:700;color:var(--ink-2);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px}
+.mat-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.mat-t{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.mat-t a{color:var(--accent-ink);font-weight:600}
+.mat-open{white-space:nowrap;text-decoration:none}
+.mat-tools{display:flex;gap:6px;flex-wrap:wrap}
+.sm.good{color:var(--good)}
+.news-form{display:flex;flex-direction:column;gap:6px}
+.news-form input[type=text],.news-form input[type=url],.news-form textarea,.news-form select,.news-mail textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--line-2);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink)}
+.news-lab{font-size:.78rem;font-weight:700;color:var(--ink-2);margin-top:4px}
+.news-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:6px}
+.news-chips{display:flex;gap:6px;flex-wrap:wrap}
+.news-check{display:flex;align-items:center;gap:4px;font-size:.88rem;color:var(--ink-2);padding-bottom:6px}
+.news-item.adm{margin-top:8px}
+.news-mail{margin-top:10px;padding:10px;border-radius:var(--radius-sm);background:var(--surface-2);display:flex;flex-direction:column;gap:8px}
+.news-mail a.btn,.news-mail a.ghost-btn{text-decoration:none}
+.ann-proj{max-width:1100px;margin:6vh auto;padding:clamp(24px,5vw,60px);background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow-lg)}
+.ann-proj h1{font-family:Fraunces,serif;font-size:clamp(2rem,5vw,3.6rem);margin:10px 0 18px;color:var(--ink)}
+.ann-proj-body{font-size:clamp(1.2rem,2.4vw,1.9rem)}
+.ann-proj .ghost-btn{margin-top:28px}
+.c2-details{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;box-shadow:var(--shadow)}
+.c2-details>summary{cursor:pointer;font-weight:700;color:var(--ink-2);padding:4px 0}
+.c2-details[open]>summary{margin-bottom:10px}
+.c2-details>.card{box-shadow:none;border:none;padding:0}
+/* Phone = remote control: the menu becomes a bottom bar and the big button stays on screen above it. */
+@media(max-width:700px){
+  .c2{padding-bottom:190px}
+  .c2-nav{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:60;border-radius:0;border-width:1px 0 0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;overflow-x:auto;box-shadow:0 -2px 12px rgba(0,0,0,.08)}
+  .c2-nav .c2-course{display:none}
+  .c2-tab{flex-direction:column;gap:1px;padding:6px 6px;font-size:.66rem;min-width:52px;align-items:center;position:relative}
+  .c2-tab .c2-ic{font-size:1.1rem;width:auto}
+  .c2-badge{position:absolute;top:0;right:2px;margin:0}
+  .c2-now{padding:14px}
+  .c2-now .c2-actions{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:59;background:var(--surface);border-top:1px solid var(--line);padding:8px 10px;margin:0;box-shadow:0 -2px 12px rgba(0,0,0,.06)}
+  .c2-now .c2-actions .ghost-btn{flex:1 1 40%}
+  .c2-tiles{gap:6px} .c2-tile{padding:6px 8px} .c2-tv{font-size:1rem}
+  .c2-more .ghost-btn{flex:1 1 45%}
+}
+.console{display:grid; grid-template-columns:1fr; grid-template-areas:"sw" "top" "main"; gap:20px; align-items:start}
+.console>.console-sw{grid-area:sw}
+.console>.console-top{grid-area:top}
+.console>.stack{grid-area:main}
+/* In the picker card the exercise tiles lay out as a responsive grid. */
+.console-top .game-pick{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:8px}
+.console-top .gp-div{grid-column:1 / -1}
+.rail-sec{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow)}
+.rail-sec h3{font-size:.8rem; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); font-weight:600; margin-bottom:12px}
+.game-pick{display:flex; flex-direction:column; gap:8px}
+.gp{display:flex; align-items:center; gap:10px; padding:11px 12px; border-radius:var(--radius-sm); border:1px solid var(--line); background:var(--surface-2); text-align:left; transition:.14s; width:100%}
+.gp:hover{border-color:var(--accent)}
+.gp.on{border-color:var(--accent); background:var(--accent-wash)}
+.gp .n{font-weight:600; font-size:.9rem; color:var(--ink)}
+.gp .d{font-size:.74rem; color:var(--muted)}
+.gp .ic{width:26px;height:26px;flex:none;border-radius:7px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);font-weight:700;font-size:.8rem;color:var(--accent-ink)}
+/* Interactive-lesson tile — gold shade to set it apart from the teal game tiles.
+   NB: use `.gp.il` (not `.lesson`) — `.lesson` is the full-screen overlay class and
+   would otherwise position:fixed this tile over the whole page. */
+.gp.il{background:var(--gold-wash); border-color:color-mix(in srgb,var(--gold) 42%,var(--line))}
+.gp.il:hover{border-color:var(--gold)}
+.gp.il .ic{color:var(--gold); border-color:color-mix(in srgb,var(--gold) 42%,var(--line))}
+.gp-div{font-size:.66rem; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); font-weight:700; margin:4px 2px 0}
+.rowbtns{display:flex; gap:8px; flex-wrap:wrap}
+.seg{display:flex; align-items:center; gap:8px}
+.actionbar{display:flex; flex-wrap:wrap; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:10px 12px; box-shadow:var(--shadow)}
+.actionbar .ab-grp{display:flex; align-items:center; gap:8px}
+.actionbar .ab-spacer{flex:1 1 12px}
+.actionbar .btn{padding:9px 16px; font-size:.9rem; box-shadow:none}
+.actionbar .rnum{font-family:"IBM Plex Mono",monospace; font-weight:700; font-size:1.05rem; min-width:1.2em; text-align:center}
+.actionbar .ab-clear{margin-left:2px; color:var(--muted); font-size:.8rem}
+.tablescroll{max-height:clamp(240px,52vh,460px); overflow:auto}
+.tablescroll .matrix th{position:sticky; top:0; z-index:1}
+/* Coordination game (focal points). */
+.coord-rules{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:12px 14px; margin-top:16px}
+.coord-rule{font-size:.86rem; color:var(--ink-2); padding:2px 0 2px 16px; position:relative}
+.coord-rule::before{content:"›"; position:absolute; left:2px; color:var(--accent); font-weight:700}
+.coord-opts{display:grid; grid-template-columns:1fr 1fr; gap:12px; max-width:420px}
+.coord-opts.seq{grid-template-columns:1fr 1fr 1fr}
+.coord-opt{padding:18px 12px; border-radius:var(--radius-sm); border:2px solid var(--line); background:var(--surface-2); font-family:"IBM Plex Mono",monospace; font-weight:700; font-size:1.15rem; letter-spacing:.06em; transition:.14s}
+.coord-opt:hover{border-color:var(--accent)}
+.coord-opt.sel{border-color:var(--accent); background:var(--accent-wash); color:var(--accent-ink)}
+.coord-sq{display:grid; grid-template-columns:1fr 1fr; gap:6px; width:min(70vw,220px); aspect-ratio:1}
+.coord-sq .sqcell{border:2px solid var(--line); border-radius:8px; background:#6f9e93; cursor:pointer; transition:.14s; display:grid; place-items:center; min-height:0}
+.coord-sq .sqcell.odd{background:#d97b3f}
+.coord-sq .sqcell:hover{outline:3px solid var(--accent); outline-offset:-3px}
+.coord-sq .sqcell.sel{outline:4px solid var(--ink); outline-offset:-4px}
+.coord-sq.res .sqcell{background:color-mix(in srgb,var(--accent) calc(var(--fill,0.1)*100%), var(--surface-2)); cursor:default}
+.coord-sq.res .sqcell.odd{background:color-mix(in srgb,var(--gold) calc(var(--fill,0.1)*100%), var(--surface-2))}
+.coord-sq .sqn{font-family:"IBM Plex Mono",monospace; font-weight:700; font-size:1.3rem; color:var(--ink)}
+.coord-prog{display:flex; align-items:center; gap:6px; margin-top:8px}
+.cdot{width:10px; height:10px; border-radius:50%; background:var(--line); transition:.2s}
+.cdot.on{background:var(--accent)}
+.coord-summary{margin-top:14px; display:flex; flex-direction:column; gap:6px; max-width:440px}
+.coord-srow{display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 13px; background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm)}
+.coord-srow .cq{color:var(--muted); font-size:.85rem}
+.coord-srow .ca{font-weight:700; font-family:"IBM Plex Mono",monospace; color:var(--accent-ink)}
+@media(max-width:520px){ .coord-opts.seq{grid-template-columns:1fr 1fr} }
+/* Pair card games (Red vs Black, Quatro Uno) — inline-SVG card faces, tap to record */
+.cardbtn{padding:0; border:none; background:transparent; cursor:pointer; line-height:0; border-radius:10px; transition:transform .1s}
+.cardbtn:hover{transform:translateY(-3px)}
+.cardbtn:active{transform:translateY(-1px)}
+.cardbtn .cf{filter:drop-shadow(0 2px 5px rgba(0,0,0,.2))}
+.card-rail{display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin:10px 0}
+.card-rail.small{gap:8px; margin:0}
+.cardbtn.q{position:relative}
+.cardbtn.q.used .cf{opacity:.38}
+.q-pos{position:absolute; top:-6px; right:-6px; background:var(--accent); color:#fff; font-size:.72rem; font-weight:700; width:19px; height:19px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:"IBM Plex Mono",monospace}
+.q-reset{width:44px; height:60px; border:1px dashed var(--line); border-radius:10px; background:transparent; color:var(--muted); font-size:1.2rem; cursor:pointer}
+.q-round{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:12px 14px; margin-bottom:12px; display:flex; flex-direction:column; gap:8px}
+.colorpick{margin-top:14px}
+.colbtn{padding:10px 20px; border:2px solid var(--line); border-radius:10px; background:var(--surface); font-weight:700; font-size:1rem; cursor:pointer}
+.colbtn.sel.red{border-color:#d21f3c; color:#d21f3c; background:rgba(210,31,60,.09)}
+.colbtn.sel.black{border-color:var(--ink); color:var(--ink); background:var(--surface-2)}
+.rtap-prog{display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin:12px 0 2px}
+.rtap-strip{display:flex; flex-wrap:wrap; gap:5px; margin-top:12px}
+.rtap-slot{position:relative; width:34px; height:47px; border:1px solid var(--line); border-radius:6px; background:var(--surface-2); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; overflow:hidden}
+.rtap-slot.active{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-wash)}
+.rtap-slot.filled{background:transparent}
+.rtap-slot .rtap-n{position:absolute; top:1px; left:3px; font-size:.58rem; color:var(--faint); font-family:"IBM Plex Mono",monospace; z-index:1}
+.cf.mini{width:100%; height:100%}
+.pair-pick{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:12px 14px; margin-bottom:6px}
+.pair-search{width:100%; margin-top:6px}
+.pair-list{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.pair-name{padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:var(--surface); font-weight:600; font-size:.85rem; cursor:pointer}
+.pair-name:hover{border-color:var(--accent); color:var(--accent-ink)}
+.pair-chosen{display:flex; align-items:center; gap:10px; margin-top:6px; font-weight:700; color:var(--good)}
+.linkbtn{background:none; border:none; color:var(--accent-ink); text-decoration:underline; cursor:pointer; font-size:.82rem; font-weight:600}
+.jmx{border-collapse:collapse; width:100%; font-family:"IBM Plex Mono",monospace; font-size:.82rem; margin-top:6px}
+.jmx th,.jmx td{border:1px solid var(--line); padding:6px 4px; text-align:center}
+.jmx th{background:var(--surface-2); color:var(--ink-2); font-weight:700}
+.jmx th.cn{font-size:.66rem; color:var(--muted); font-weight:600}
+.jmx td{color:var(--ink)}
+.pair-name.bot{border-style:dashed; color:var(--ink-2)}
+.pair-name.sel{border-color:var(--accent); background:var(--accent-wash); color:var(--accent-ink)}
+.pair-live{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:10px 12px; margin-top:14px}
+.pair-live-head{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+.pill-live{font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--accent-ink); background:var(--accent-wash); padding:2px 8px; border-radius:999px}
+.mini-row{display:flex; flex-wrap:wrap; gap:4px}
+.mini-slot{width:26px; height:36px; border-radius:5px; overflow:hidden; display:inline-flex}
+.mini-slot.empty{border:1px dashed var(--line); background:transparent}
+.q-oppline{display:flex; align-items:center; gap:8px; margin-top:8px; flex-wrap:wrap}
+/* Real-time waiting room + live match */
+.lobby{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:14px}
+.lobby-list{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px}
+.invite-in{background:var(--gold-wash); border:1px solid var(--gold); border-radius:var(--radius-sm); padding:12px 14px; margin-bottom:12px}
+.match-head{margin:6px 0}
+.match-vs{font-size:1.05rem}
+.scorebar{display:flex; gap:1px; background:var(--line-2); border:1px solid var(--line); border-radius:var(--radius-sm); overflow:hidden; margin:10px 0 14px}
+.score{flex:1; background:var(--surface-2); padding:10px 12px; text-align:center}
+.score.me{background:var(--accent-wash)}
+.score.them{background:var(--gold-wash)}
+.score-k{font-size:.72rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.score-v{font-family:"IBM Plex Mono",monospace; font-weight:700; font-size:1.6rem; line-height:1.1}
+.match-hist{margin-top:16px; display:flex; flex-direction:column; gap:8px}
+.hist-card{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px 10px}
+.hist-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:6px}
+.hist-n{font-family:"IBM Plex Mono",monospace; font-size:.74rem; color:var(--muted); font-weight:600}
+.hist-res{font-size:.74rem; font-weight:700; padding:3px 9px; border-radius:999px}
+.hist-res.win{background:rgba(46,139,87,.15); color:var(--good)}
+.hist-res.lose{background:rgba(210,31,60,.12); color:var(--bad)}
+.hist-res.tie{background:var(--surface); color:var(--muted)}
+.hist-side{display:flex; align-items:center; gap:10px; padding:3px 6px; border-radius:6px}
+.hist-side.won{background:rgba(46,139,87,.10)}
+.hist-who{font-size:.78rem; font-weight:700; width:88px; flex:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.hist-who.me{color:var(--accent-ink)}
+.hist-who.them{color:var(--gold)}
+.card-stack{display:inline-flex; align-items:center}
+.card-stack .stack-card{position:relative; display:inline-flex}
+.card-stack .stack-card:not(:first-child){margin-left:-15px}
+.card-stack .cf.mini{filter:drop-shadow(-1px 0 1px rgba(0,0,0,.25))}
+.q-build{display:flex; align-items:center; gap:10px; min-height:44px; flex-wrap:wrap}
+.q-buildlbl{font-size:.72rem; font-weight:700; color:var(--muted)}
+.score.red{background:rgba(210,31,60,.10)}
+.score.black{background:var(--surface-2)}
+/* G6 recorded-mode entry */
+.rec-entry{background:var(--surface-2); border:1px solid var(--line); border-radius:var(--radius-sm); padding:12px 14px; margin:10px 0; display:flex; flex-direction:column; gap:10px}
+.rec-rail{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.rec-lbl{font-size:.8rem; font-weight:700; width:92px; flex:none}
+.rec-lbl.bad{color:var(--bad)}
+.cardbtn.rec.sel .cf{outline:3px solid var(--accent); outline-offset:1px; border-radius:9px}
+.rec-gridwrap{margin-top:14px}
+.rec-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(74px,1fr)); gap:6px; margin-top:6px}
+.rec-cell{display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 4px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2)}
+.rec-cell.filled{background:var(--surface)}
+.rec-cell.active{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-wash)}
+.rec-n{font-family:"IBM Plex Mono",monospace; font-size:.66rem; color:var(--faint)}
+.rec-cards{display:flex; gap:2px}
+.rec-empty{color:var(--faint); font-size:1rem; height:36px; display:flex; align-items:center}
+.rec-w{font-size:.64rem; font-weight:700; padding:1px 6px; border-radius:999px}
+.rec-w.red{background:rgba(210,31,60,.14); color:var(--bad)}
+.rec-w.black{background:var(--surface-2); color:var(--ink-2)}
+/* Student hub nav + results picker */
+.stud-nav{display:flex; gap:6px; margin-bottom:14px; background:var(--surface-2); border:1px solid var(--line); border-radius:999px; padding:4px}
+.stud-tab{flex:1; padding:9px 14px; border:none; background:transparent; border-radius:999px; font-weight:700; font-size:.92rem; color:var(--muted); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px}
+.stud-tab.on{background:var(--surface); color:var(--ink); box-shadow:var(--shadow)}
+.live-dot{width:8px; height:8px; border-radius:50%; background:var(--good); box-shadow:0 0 0 3px rgba(46,139,87,.2)}
+.res-list{display:flex; flex-wrap:wrap; gap:6px}
+.res-btn{padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:var(--surface-2); font-weight:600; font-size:.82rem; cursor:pointer}
+.res-btn.on{border-color:var(--accent); background:var(--accent-wash); color:var(--accent-ink)}
+.btn.neutral.on{border-color:var(--accent); background:var(--accent-wash); color:var(--accent-ink)}
+/* Full-screen "collection" view projected to the class while submissions are open —
+   participation only, never results, so it can't leak the answer. */
+.present{position:fixed; inset:0; z-index:60; background:var(--bg); color:var(--ink);
+  display:flex; flex-direction:column; padding:clamp(18px,3.5vw,44px); gap:clamp(14px,2.5vh,26px); overflow:auto}
+.present-head{display:flex; flex-direction:column; gap:2px; text-align:center}
+.present-course{font-size:.8rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:700}
+.present-game{font-family:"Fraunces",serif; font-size:clamp(1.6rem,4vw,2.8rem); font-weight:600; line-height:1.05}
+.present-meta{font-size:clamp(.85rem,1.6vw,1.05rem); color:var(--ink-2); font-weight:600}
+.present-body{flex:1; display:flex; align-items:center; justify-content:center; gap:clamp(24px,5vw,72px); flex-wrap:wrap}
+.present-count{display:flex; flex-direction:column; align-items:center; gap:6px}
+.present-status{display:inline-flex; align-items:center; gap:10px; font-size:clamp(1rem,2vw,1.4rem); font-weight:700; letter-spacing:.02em; color:var(--muted); text-transform:uppercase}
+.present-status.live{color:var(--accent-ink)}
+.present-status .dot{width:.7em; height:.7em; border-radius:50%; background:var(--muted)}
+.present-status.live .dot{background:var(--accent); animation:presentPulse 1.4s ease-in-out infinite}
+@keyframes presentPulse{0%,100%{opacity:1; transform:scale(1)} 50%{opacity:.35; transform:scale(.78)}}
+.present-num{font-family:"IBM Plex Mono",monospace; font-weight:700; font-size:clamp(4.5rem,20vw,13rem); line-height:.95; color:var(--accent-ink)}
+.present-numlabel{font-size:clamp(1rem,2.2vw,1.5rem); color:var(--ink-2); font-weight:600; margin-top:-4px}
+.present-prog{width:min(58vw,420px); height:12px; background:var(--surface-2); border:1px solid var(--line); border-radius:99px; overflow:hidden; margin-top:12px}
+.present-prog>span{display:block; height:100%; background:var(--accent); transition:width .4s ease}
+.present-qr{display:flex; flex-direction:column; align-items:center; gap:12px}
+.present-qr .qrbox{background:#fff; padding:clamp(10px,1.5vw,18px); border-radius:14px; box-shadow:var(--shadow); width:clamp(180px,26vw,320px)}
+.present-qr .qrbox svg{display:block; width:100%; height:auto}
+.present-qr .qrcap{font-size:clamp(.95rem,1.8vw,1.2rem); font-weight:700; color:var(--ink)}
+.present-controls{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:center;
+  position:sticky; bottom:calc(-1 * clamp(18px,3.5vw,44px)); z-index:3; background:var(--bg); padding:10px 0 clamp(18px,3.5vw,44px); margin-bottom:calc(-1 * clamp(18px,3.5vw,44px)); border-top:1px solid var(--line)}
+.present-controls .btn{padding:14px 26px; font-size:1.05rem}
+/* "How to play" walkthrough on the projector (demoView): a phone mock-up + a big caption, stepped with ← / →. */
+.demo-wrap{flex:1 1 auto; display:flex; gap:clamp(20px,4vw,56px); align-items:center; justify-content:center; flex-wrap:wrap; padding:8px 0}
+.demo-phone{position:relative; width:340px; max-width:88vw; height:min(600px, calc(100vh - 230px)); min-height:420px; border:11px solid #1d1d1f; border-radius:38px; background:var(--bg);
+  box-shadow:0 0 0 1px var(--line), 0 18px 50px rgba(0,0,0,.28); padding:26px 14px 18px; overflow:hidden; font-size:.92rem; pointer-events:none; flex:0 0 auto}
+.demo-phone:before{content:""; position:absolute; top:8px; left:50%; transform:translateX(-50%); width:90px; height:6px; border-radius:6px; background:#1d1d1f; opacity:.85}
+.demo-phone .card{padding:12px; margin-top:10px}
+.demo-phone .btn{width:100%; padding:11px}
+.demo-cap{flex:1 1 360px; max-width:560px; display:flex; flex-direction:column; gap:14px}
+.demo-cap .demo-n{font-size:.85rem; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); font-weight:800}
+.demo-cap h2{font-family:Fraunces,Georgia,serif; font-size:clamp(1.8rem,3.4vw,2.8rem); margin:0; line-height:1.1}
+.demo-cap p{font-size:clamp(1.1rem,2vw,1.45rem); line-height:1.45; margin:0; color:var(--ink-2)}
+.demo-dots{display:flex; gap:8px; justify-content:center}
+.demo-dots span{width:10px; height:10px; border-radius:50%; background:var(--line)}
+.demo-dots span.on{background:var(--gold)}
+.demo-hl{outline:3px solid var(--gold); outline-offset:3px; border-radius:10px; animation:demoPulse 1.4s ease-in-out infinite}
+@keyframes demoPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--gold) 55%, transparent)} 50%{box-shadow:0 0 0 9px color-mix(in srgb, var(--gold) 0%, transparent)}}
+.demo-dialog{position:absolute; left:18px; right:18px; top:150px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:14px;
+  box-shadow:0 14px 40px rgba(0,0,0,.35); z-index:2}
+.demo-dim{position:absolute; inset:0; background:rgba(0,0,0,.38); z-index:1}
+/* Pareto-optimality interactive lesson (instructor-projected, no submissions). */
+.lesson{position:fixed; inset:0; z-index:60; background:var(--bg); color:var(--ink); overflow:auto;
+  display:flex; flex-direction:column; padding:clamp(16px,3vw,40px); gap:clamp(12px,2vh,22px)}
+.lesson-head{display:flex; flex-direction:column; gap:2px; text-align:center}
+.lesson-eyebrow{font-size:.8rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:700}
+.lesson-title{font-family:"Fraunces",serif; font-size:clamp(1.5rem,3.4vw,2.4rem); font-weight:600}
+.lesson-body{flex:1; display:flex; gap:clamp(20px,4vw,56px); align-items:flex-start; justify-content:center; flex-wrap:wrap}
+.lesson-left{display:flex; flex-direction:column; align-items:center; gap:14px}
+.pmatrix{border-collapse:separate; border-spacing:0; font-family:"IBM Plex Mono",monospace}
+.pmatrix th{font-family:"IBM Plex Sans",sans-serif; font-weight:600; font-size:.82rem; color:var(--muted); padding:8px 10px; text-align:center}
+.pmatrix .corner{background:transparent}
+.pmatrix .rowlab{writing-mode:vertical-rl; transform:rotate(180deg); color:var(--accent-ink)}
+.pmatrix .collab{color:var(--accent-ink)}
+.pcell{position:relative; width:clamp(96px,15vw,150px); height:clamp(84px,13vw,132px); border:2px solid var(--line);
+  background:var(--surface); cursor:pointer; transition:.15s; text-align:center; vertical-align:middle; padding:6px}
+.pcell:hover{border-color:var(--accent); box-shadow:var(--shadow)}
+.pcell .pay{font-size:clamp(1.2rem,2.6vw,1.9rem); font-weight:700; line-height:1.15}
+.pcell .pa{color:var(--accent-ink)} .pcell .pb{color:var(--gold)}
+.pcell .plabel{font-family:"IBM Plex Sans",sans-serif; font-size:.66rem; color:var(--muted); margin-top:3px}
+.pcell.cand{border-color:var(--ink); box-shadow:0 0 0 3px var(--ink) inset}
+.pcell.better{border-color:var(--good); background:var(--good-wash)}
+.pcell.better::after{content:"▲ better for both / no worse"; position:absolute; left:0; right:0; bottom:-16px; font-family:"IBM Plex Sans",sans-serif; font-size:.6rem; color:var(--good); font-weight:700}
+.pcell.dominated{opacity:.85}
+.pcell.dominated .pay{text-decoration:line-through; text-decoration-color:var(--bad); text-decoration-thickness:2px}
+.pcell.optimal{border-color:var(--good); box-shadow:0 0 0 4px var(--good-wash), 0 0 0 6px var(--good)}
+.pcell .stamp{position:absolute; top:4px; right:6px; font-family:"IBM Plex Sans",sans-serif; font-size:.62rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase}
+.pcell.dominated .stamp{color:var(--bad)} .pcell.optimal .stamp{color:var(--good)}
+.pcell input{width:2.6em; font:inherit; font-size:1rem; text-align:center; border:1px solid var(--line); border-radius:6px; background:var(--surface-2); color:var(--ink); padding:2px}
+.lesson-right{max-width:420px; min-width:min(92vw,320px); display:flex; flex-direction:column; gap:14px}
+.pstep{background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow)}
+.pstep h4{margin:0 0 6px; font-size:.78rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted)}
+.pstep .pstep-txt{font-size:1rem; line-height:1.5}
+.pstep .verdict{font-weight:700; font-size:1.05rem}
+.pstep .verdict.no{color:var(--bad)} .pstep .verdict.yes{color:var(--good)}
+.pminimap{margin-top:2px}
+.lesson-ctr{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center}
+.pset-row{display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
+.pset-row .ghost-btn.on{border-color:var(--accent); color:var(--accent-ink); background:var(--accent-wash)}
+@media(max-width:520px){ .actionbar .btn,.actionbar .ghost-btn{flex:1 1 auto} }
+.count-big{font-family:"Fraunces",serif; font-size:2.4rem; font-weight:600; line-height:1}
+
+.tinylabel{font-size:.76rem; color:var(--muted); font-weight:600}
+.center{text-align:center}
+.stack{display:flex; flex-direction:column; gap:16px}
+.row{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+.spread{justify-content:space-between}
+.divider{height:1px; background:var(--line-2); margin:4px 0}
+.mut{color:var(--muted)} .sm{font-size:.85rem}
+
+.setup-wrap{max-width:640px; margin:4vh auto 0}
+.paramgrid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.legend{display:flex; gap:14px; flex-wrap:wrap; font-size:.78rem; color:var(--muted); margin-top:10px}
+.legc{display:inline-flex; align-items:center; gap:6px}
+.swatch{width:11px;height:11px;border-radius:3px}
+.steps{counter-reset:s; display:flex; flex-direction:column; gap:14px; margin-top:8px}
+.step{display:flex; gap:12px}
+.step .num{counter-increment:s; flex:none; width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:.85rem}
+.step .num::before{content:counter(s)}
+.step .body{font-size:.92rem; color:var(--ink-2); padding-top:2px}
+.step .body b{color:var(--ink)}
+
+.toast{position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px); background:var(--ink); color:var(--bg); padding:11px 20px; border-radius:999px; font-size:.88rem; font-weight:500; box-shadow:var(--shadow-lg); opacity:0; transition:.25s; pointer-events:none; z-index:50}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+.badge{font-size:.7rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; border-radius:6px; background:var(--accent-wash); color:var(--accent-ink)}
+.myval{font-family:"IBM Plex Mono",monospace; font-weight:600; color:var(--accent-ink)}
+textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
+.gbtn{display:inline-flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:12px 18px; border-radius:var(--radius-sm); border:1px solid var(--line); background:var(--surface); color:var(--ink); font-weight:600; font-size:.95rem; transition:.15s; box-shadow:var(--shadow)}
+.gbtn:hover{border-color:var(--accent)}
+.gbtn .g{width:18px;height:18px;flex:none}
+.orline{display:flex; align-items:center; gap:12px; color:var(--faint); font-size:.78rem; margin:16px 0; text-transform:uppercase; letter-spacing:.1em}
+.orline::before,.orline::after{content:""; height:1px; background:var(--line); flex:1}
+.chips{display:flex; flex-wrap:wrap; gap:7px}
+.chip{font-size:.8rem; font-weight:600; padding:4px 10px; border-radius:999px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink-2); display:inline-flex; align-items:center; gap:6px}
+.chip.done{color:var(--good); border-color:color-mix(in srgb,var(--good) 40%,var(--line)); background:var(--good-wash)}
+.chip.todo{color:var(--muted)}
+.chip.guest{color:var(--gold); border-color:color-mix(in srgb,var(--gold) 45%,var(--line)); background:var(--gold-wash)}
+.pickprompt{font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:1.15rem; color:var(--ink); margin:22px 0 12px}
+.picks{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+@media(max-width:520px){.picks{grid-template-columns:1fr}}
+.pick{position:relative; text-align:left; padding:20px 18px 16px; border-radius:var(--radius); border:2px solid var(--line); background:var(--surface-2); transition:.16s; display:flex; flex-direction:column; gap:6px}
+.pick .ttl{font-weight:800; font-size:1.25rem; color:var(--ink)}
+.pick .desc{font-size:.86rem; color:var(--muted)}
+.pick .tag{position:absolute; top:14px; right:14px; font-size:.66rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; opacity:.85}
+.pick:hover{transform:translateY(-2px); box-shadow:var(--shadow-lg)}
+.pick:active{transform:translateY(0)}
+.pick.teal{border-color:var(--accent); background:var(--accent-wash)} .pick.teal .ttl{color:var(--accent-ink)}
+.pick.gold{border-color:var(--gold); background:var(--gold-wash)} .pick.gold .ttl{color:var(--gold)}
+.pick.teal.sel{background:var(--accent); border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-wash)}
+.pick.gold.sel{background:var(--gold); border-color:var(--gold); box-shadow:0 0 0 3px var(--gold-wash)}
+.pick.sel .ttl,.pick.sel .desc,.pick.sel .tag{color:#fff; opacity:1}
+.footer{text-align:center; color:var(--faint); font-size:.78rem; line-height:1.5; padding:30px 12px 0}
+.footer b{color:var(--muted); font-weight:600}
+.submail{font-size:.72rem; color:var(--muted); font-family:"IBM Plex Mono",monospace; margin-top:2px; word-break:break-all; font-weight:400}
+.whowrap{display:flex; flex-wrap:wrap; gap:8px}
+.who{border:1px solid var(--line); background:var(--surface-2); border-radius:10px; padding:7px 11px 8px; min-width:0}
+.who-name{font-weight:600; font-size:.85rem; color:var(--ink-2)}
+.who-mail{font-size:.72rem; color:var(--muted); font-family:"IBM Plex Mono",monospace; margin-top:1px; word-break:break-all}
+.who.done{border-color:color-mix(in srgb,var(--good) 40%,var(--line)); background:var(--good-wash)} .who.done .who-name{color:var(--good)}
+.who.todo .who-name{color:var(--muted)}
+.who.guest{border-color:color-mix(in srgb,var(--gold) 45%,var(--line)); background:var(--gold-wash)} .who.guest .who-name{color:var(--gold)}
+</style>
+</head>
+<body>
+
+<!-- ============================================================= -->
+<!--  Firebase JS SDK (compat build) — loads from Google's CDN.     -->
+<!-- ============================================================= -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js"></script>
+
+<div class="shell">
+  <div class="topbar">
+    <div class="tb-row">
+      <div class="brand">
+        <div class="glyph" aria-hidden="true"></div>
+        <div>
+          <h1>Game Theory Live</h1>
+          <div class="sub" id="brandSub">Strategic Interaction Lab</div>
+        </div>
+      </div>
+      <div class="tb-actions">
+        <span id="phasePill" class="pill"><span class="dot"></span><span id="phaseTxt">Connecting…</span></span>
+        <button id="logoutBtn" class="ghost-btn" hidden>Log out</button>
+        <button id="themeBtn" class="ghost-btn" title="Toggle theme">◐</button>
+      </div>
+    </div>
+    <div class="tb-row tb-sub">
+      <select id="courseSel" class="course-sel" title="Switch course" hidden></select>
+      <div class="tb-actions">
+        <button id="rollBtn" class="ghost-btn" hidden>📋 Roll Call</button>
+        <button id="projBtn" class="ghost-btn" hidden>🗂 Projects</button>
+        <button id="cfgBtn" class="ghost-btn" hidden>⚙ Course config</button>
+        <button id="roleBtn" class="ghost-btn">Instructor</button>
+      </div>
+    </div>
+  </div>
+  <div id="sandboxBar" class="sandbox-bar" hidden></div>
+  <div id="app"><div class="card stage center" style="padding:60px"><div class="mut">Loading the session…</div></div></div>
+  <footer class="footer">A <b>Strategic Interaction Lab</b> instrument · designed by <b>Prof. Sonia</b>, IIM Lucknow<br><span style="font-size:.85em">© 2026 Prof. Sonia · All rights reserved · Educational reuse only with <a href="https://github.com/eclairs20/game-theory-live/blob/main/LICENSE" target="_blank" rel="noopener" style="color:inherit">written permission</a></span></footer>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+/* The GATED page (tools/build/build.js --mode=gated). This file is all the code an outsider ever receives: Google
+   sign-in, the loader, and "Request access". After sign-in it asks the appCode Cloud Function (tools/app-function) for
+   the student bundle with the account's ID token; the function checks the same allow list as the database rules and
+   sends the code only to an allowed account. Instructors and guest evaluators fetch their bundles the same way when the
+   app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
+   Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
+(function(){
+  const V="2026-12-07.004", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
+  authDomain:        "game-theory-live.firebaseapp.com",
+  databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "game-theory-live",
+  storageBucket:     "game-theory-live.firebasestorage.app",
+  messagingSenderId: "447949075164",
+  appId:             "1:447949075164:web:c947337267ad975ef4fa19"
+};
+  const qs=new URLSearchParams(location.search), ROOM=qs.get("class")||"";
+  const $=s=>document.querySelector(s);
+  const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const enc=e=>String(e||"").toLowerCase().replace(/[.#$\[\]\/]/g,c=>"%"+c.charCodeAt(0).toString(16));   // = the app's accKey
+  try{ const t=localStorage.getItem("gtl_theme"); if(t) document.documentElement.setAttribute("data-theme",t); }catch(e){}
+  const themeBtn=$("#themeBtn");
+  if(themeBtn) themeBtn.onclick=()=>{ const r=document.documentElement, cur=r.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"), nx=cur==="dark"?"light":"dark";
+    r.setAttribute("data-theme",nx); try{ localStorage.setItem("gtl_theme",nx); }catch(e){} };
+  const roleBtn=$("#roleBtn"); if(roleBtn) roleBtn.hidden=true;   // does nothing until the app is loaded; shown again then
+  const pill=t=>{ const p=$("#phaseTxt"); if(p) p.textContent=t; };
+  const show=html=>{ if(!started) $("#app").innerHTML='<div class="card stage center" style="max-width:560px;margin:0 auto;padding:clamp(24px,5vw,48px)">'+html+'</div>'; };
+
+  if(typeof firebase==="undefined"){ show('<div class="eyebrow gold">Can\'t load</div><h2 style="font-size:1.4rem;margin:6px 0 8px">The sign-in library didn\'t load</h2><p class="lead">Check the connection and reload.</p>'); return; }
+  if(!(firebase.apps && firebase.apps.length)) firebase.initializeApp(CFG);
+  const auth=firebase.auth();
+  let user=null, started=false, watching=null;
+  const loaded={}, inflight={};
+
+  /* ── fetching a bundle ── */
+  function cacheKey(name){ return new Request(location.origin+location.pathname.replace(/[^/]*$/,"")+"__gtl/"+encodeURIComponent(V)+"/"+name+"/"+(auth.currentUser?auth.currentUser.uid:"-")); }
+  async function fromCache(name){ try{ if(!window.caches) return null; const c=await caches.open("gtl-code"), r=await c.match(cacheKey(name)); return r ? await r.text() : null; }catch(e){ return null; } }
+  async function toCache(name, text){ try{ if(!window.caches) return; const c=await caches.open("gtl-code");
+    for(const k of await c.keys()) if(k.url.indexOf("/__gtl/"+encodeURIComponent(V)+"/")<0) await c.delete(k);   // drop older versions
+    await c.put(cacheKey(name), new Response(text,{headers:{"Content-Type":"text/javascript"}})); }catch(e){} }
+  async function fetchBundle(name){
+    const cached=await fromCache(name); if(cached) return cached;
+    const u=auth.currentUser;   // the account signed in NOW (the app may have switched accounts since the page loaded)
+    if(!u) throw Object.assign(new Error("Not signed in"),{status:401});
+    const tok=await u.getIdToken();
+    const r=await fetch(GATE+"?b="+name+(ROOM?"&class="+encodeURIComponent(ROOM):"")+"&v="+encodeURIComponent(V), {headers:{Authorization:"Bearer "+tok}});
+    if(!r.ok){ let body={}; try{ body=await r.json(); }catch(e){} throw Object.assign(new Error(body.reason||("HTTP "+r.status)),{status:r.status, reason:body.reason}); }
+    const text=await r.text(); toCache(name,text); return text;
+  }
+  function run(name, text){ const s=document.createElement("script"); s.textContent=text+"\n//# sourceURL="+name+".js"; document.body.appendChild(s); loaded[name]=true; }
+  function load(name){
+    if(loaded[name]) return Promise.resolve();
+    if(inflight[name]) return inflight[name];
+    return inflight[name]=fetchBundle(name).then(t=>{ run(name,t); }).finally(()=>{ inflight[name]=null; });
+  }
+  window.GTL_LOAD=name=> name==="instructor" ? load("projects").then(()=>load("instructor")) : load(name);
+
+  /* ── start the app once the account is allowed ── */
+  async function start(){
+    show('<div class="eyebrow gold">Live classroom</div><div class="mut" style="margin-top:8px;font-size:1.05rem">Loading…</div>');
+    try{ await load("student"); started=true; stopWatch(); if(roleBtn) roleBtn.hidden=false; }   // student.js boots itself and takes over #app
+    catch(e){ if(e.status===403) denied(e.reason); else failed(e); }
+  }
+  function failed(e){
+    show('<div class="eyebrow gold">Couldn\'t load</div><h2 style="font-size:1.35rem;margin:6px 0 8px">The class page didn\'t load</h2>'+
+      '<p class="lead">Check the connection and try again.</p><button class="btn" id="g_retry">Try again</button>'+
+      '<div class="sm mut" style="margin-top:12px">'+esc(e&&e.message||e)+'</div>');
+    const b=$("#g_retry"); if(b) b.onclick=start;
+  }
+
+  /* ── signed out ── */
+  const inApp=()=>{ const ua=navigator.userAgent||""; return /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Snapchat|Twitter|MicroMessenger|Line\/|WhatsApp|GSA\/|; wv\)/i.test(ua)
+    || (/iPhone|iPad|iPod/i.test(ua) && /AppleWebKit/i.test(ua) && !/Safari\//i.test(ua)); };
+  function signInView(help){
+    pill("Sign in");
+    let h='<div class="eyebrow gold">Live classroom</div><h2 style="font-size:1.6rem;margin:8px 0 6px">Sign in to join</h2>'+
+      '<p class="lead" style="margin:0 auto 20px">Use your Google account to join the session and see results. Your instructor signs in the same way.</p>'+
+      '<button class="btn wide" id="g_google" style="max-width:360px">Continue with Google</button>';
+    if(help==="inapp"||inApp()) h+='<div class="note-box" style="margin:14px auto 0;max-width:360px;text-align:left">This app\'s built-in browser can\'t sign you in. Open this page in <b>Safari</b> or <b>Chrome</b>. <button class="linkbtn" id="g_copy">Copy link</button></div>';
+    else if(help==="blocked") h+='<div class="note-box" style="margin:14px auto 0;max-width:360px;text-align:left">The sign-in window was blocked. Allow pop-ups for this site, then tap <b>Continue with Google</b> again.</div>';
+    show(h);
+    const g=$("#g_google"); if(g) g.onclick=signIn;
+    const cp=$("#g_copy"); if(cp) cp.onclick=()=>{ try{ navigator.clipboard.writeText(location.href); cp.textContent="Copied ✓"; }catch(e){} };
+  }
+  async function signIn(){
+    if(inApp()){ signInView("inapp"); return; }
+    const p=new firebase.auth.GoogleAuthProvider(); try{ p.setCustomParameters({prompt:"select_account"}); }catch(e){}
+    try{ await auth.signInWithPopup(p); }
+    catch(e){ const c=e&&e.code; if(c==="auth/popup-blocked") signInView("blocked"); else if(c!=="auth/popup-closed-by-user" && c!=="auth/cancelled-popup-request") signInView(); }
+  }
+  function switchAccount(){ stopWatch(); auth.signOut().then(signIn, signIn); }
+
+  /* ── signed in but not allowed: same screen and same request as the app's "Request access" ── */
+  let req=null, reqLoaded=false, again=false, draft=null;
+  function stopWatch(){ if(watching){ try{ watching.forEach(r=>r.off()); }catch(e){} watching=null; } }
+  function denied(reason){
+    pill("Access needed");
+    const em=String(user&&user.email||""), iiml=/@iiml\.ac\.in$/i.test(em);
+    if(!ROOM){   // the bare link: there's no class to ask
+      show('<div class="eyebrow gold">Access needed</div><h2 style="font-size:1.45rem;margin:6px 0 8px">This page is for IIM Lucknow classes</h2>'+
+        '<p class="lead" style="margin:0 0 12px">You\'re signed in as <b>'+esc(em)+'</b>. '+(iiml?"You're not on any class list yet — open the link your instructor shared for your class.":"Sign in with your @iiml.ac.in account, or open the link your instructor shared for your class.")+'</p>'+
+        '<button class="ghost-btn" id="g_switch">Use a different Google account</button>');
+      $("#g_switch").onclick=switchAccount; return; }
+    if(!watching){ const db=firebase.database(), k=enc(em);
+      const rq=db.ref(ROOM+"/requests/"+k), ac=db.ref(ROOM+"/access/"+k);
+      rq.on("value", s=>{ req=s.val(); reqLoaded=true; if(!started) denied(reason); }, ()=>{ reqLoaded=true; });
+      ac.on("value", s=>{ if(s.val() && !started){ stopWatch(); start(); } }, ()=>{});   // approved → in, no reload
+      watching=[rq,ac]; }
+    let body;
+    if(!reqLoaded) body='<div class="mut">Checking…</div>';
+    else if(req && !req.status && !again) body='<div class="note-box teal"><div><b>✓ Request sent</b></div><div class="sm" style="margin-top:4px">Your instructor sees it in the app. You\'ll be let in automatically once they approve — keep this page open or come back later.</div></div>'+
+      '<button class="linkbtn" id="g_withdraw" style="margin-top:8px">Withdraw my request</button>';
+    else if(req && req.status==="declined" && !again) body='<div class="note-box">Your instructor declined this request. If that\'s a mistake, talk to them or ask again.</div><button class="btn neutral" id="g_again" style="margin-top:8px">Ask again</button>';
+    else { const d=draft||(draft={name:String(user.displayName||em.split("@")[0]).slice(0,80), note:""});
+      body=(req&&req.status==="approved"?'<div class="sm mut" style="margin-bottom:8px">Your earlier access to this course has ended. Ask again if you still need it.</div>':'')+
+        '<div class="stack" style="gap:8px"><label class="sm">Name</label><input id="acc_name" maxlength="80" placeholder="Your name" style="padding:10px 12px" value="'+esc(d.name)+'">'+
+        '<label class="sm">Roll no / section (optional)</label><input id="acc_note" maxlength="120" placeholder="Roll no and section (helps your instructor)" style="padding:10px 12px" value="'+esc(d.note)+'">'+
+        '<button class="btn wide" id="g_req">Request access</button></div>'; }
+    show('<div class="eyebrow gold">Access needed</div><h2 style="font-size:1.45rem;margin:6px 0 8px">This class is open to its students only</h2>'+
+      '<p class="lead" style="margin:0 0 12px">You\'re signed in as <b>'+esc(em)+'</b>. That account isn\'t on the list for this class.</p>'+
+      '<div class="note-box" style="margin:0 0 14px">'+(iiml?"If you're in this class, ask for access below — your instructor approves it in the app.":"Enrolled students get in straight away with their @iiml.ac.in account. If you have one, switch to it. Otherwise ask for access below.")+'</div>'+
+      body+'<div style="margin-top:16px"><button class="ghost-btn" id="g_switch">Use a different Google account</button></div>');
+    $("#g_switch").onclick=switchAccount;
+    const nm=$("#acc_name"), nt=$("#acc_note"); if(nm){ nm.oninput=()=>{ draft.name=nm.value; }; nt.oninput=()=>{ draft.note=nt.value; }; }
+    const b=$("#g_req"); if(b) b.onclick=()=>{ const name=String(draft.name||"").trim().slice(0,80), note=String(draft.note||"").trim().slice(0,120);
+      if(!name){ nm.focus(); return; }
+      const doc={email:em, name, ts:Date.now()}; if(note) doc.note=note;
+      b.disabled=true; b.textContent="Sending…";
+      firebase.database().ref(ROOM+"/requests/"+enc(em)).set(doc).then(()=>{ again=false; }, e=>{ b.disabled=false; b.textContent="Couldn't send ("+((e&&e.code)||e)+") — try again"; }); };
+    const w=$("#g_withdraw"); if(w) w.onclick=()=>firebase.database().ref(ROOM+"/requests/"+enc(em)).remove();
+    const a=$("#g_again"); if(a) a.onclick=()=>{ again=true; denied(reason); };
+  }
+
+  /* ── go ── */
+  pill("Connecting…");
+  auth.onAuthStateChanged(u=>{
+    if(started) return;   // the app has taken over (it watches sign-in itself)
+    user=u; stopWatch(); req=null; reqLoaded=false; again=false; draft=null;
+    if(u) start(); else signInView();
+  });
+})();
+</script>
+</body>
+</html>
