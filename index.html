@@ -314,6 +314,7 @@ svg{display:block; width:100%; height:auto; overflow:visible}
 .gr-in:hover:not([disabled]){border-color:var(--line)} .gr-in:focus{outline:none;border-color:var(--accent);background:var(--accent-wash)} .gr-in.bad{border-color:var(--bad);background:var(--bad-wash)}
 .gr-grid{width:100%} @media (max-width:700px){ .gr-grid .nmcol{min-width:0;max-width:150px;padding:6px 8px} .gr-grid .gr-nm{flex-wrap:wrap} .gr-grid .gr-nm>.nmt{flex:1 1 100%} .gr-grid .gr-nm>.gid{margin-left:0} }
 @media (min-width:701px){ .stack:not(.gr-full *) .gr-grid thead th:not(.nmcol){white-space:normal;padding:7px 4px;line-height:1.25} .stack:not(.gr-full *) .gr-grid td.gr-num{padding:6px 5px} .stack:not(.gr-full *) .gr-grid td:has(>.gr-in){text-align:center} .stack:not(.gr-full *) .gr-grid .gr-in{--iw:62px;width:62px;padding-left:0} .stack:not(.gr-full *) .gr-grid .nmcol{max-width:236px;padding:8px 10px} }
+.gr-grid td.gr-raw,.gr-grid th.gr-raw .gr-sh:not(.on){color:var(--muted);font-weight:400} .gr-grid td.gr-raw{background:var(--surface-2)}
 .gr-grid td.gr-num{text-align:center;padding:6px 10px;white-space:nowrap;font-size:.9rem} .gr-grid .gr-in{font-size:.9rem}
 /* aligned decimals (grNum, grPad): --w widest number, --p missing decimals, in characters */
 .gr-n{display:inline-block;box-sizing:content-box;width:calc((var(--w) - var(--p))*1ch);padding-right:calc(var(--p)*1ch);text-align:right;white-space:nowrap} .gr-in{--iw:72px;box-sizing:border-box} .gr-in.al{text-align:right;padding-left:0;padding-right:calc((var(--iw) - var(--w)*1ch)/2 + var(--p)*1ch - 1px)}
@@ -720,7 +721,7 @@ textarea.input{resize:vertical; min-height:96px; line-height:1.45; width:100%}
    app first needs them (render() → ix() → GTL_LOAD). The app (student.js) then boots as usual and takes over the screen.
    Bundles are cached per version and account (Cache Storage), so a repeat visit doesn't call the function. */
 (function(){
-  const V="2026-12-24.001", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
+  const V="2026-12-26.001", GATE="https://asia-southeast1-game-theory-live.cloudfunctions.net/appCode", CFG={
   apiKey:            "AIzaSyC1J9sykoM6vBFIkJR72thwYWPIuBK3xRU",
   authDomain:        "game-theory-live.firebaseapp.com",
   databaseURL:       "https://game-theory-live-default-rtdb.asia-southeast1.firebasedatabase.app",
